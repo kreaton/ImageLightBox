@@ -20,7 +20,7 @@ public partial class MainWindow : Window
     private const int WheelNotch = 120;
 
     // Public GitHub repo whose releases BuildRelease.ps1 uploads to
-    private const string RepoUrl = "https://github.com/kreaton/ImageLightBox";
+    internal const string RepoUrl = "https://github.com/kreaton/ImageLightBox";
 
     private readonly UpdateManager _updateManager = new(new GithubSource(RepoUrl, accessToken: null, prerelease: false));
     private readonly AppSettings _settings = AppSettings.Load();

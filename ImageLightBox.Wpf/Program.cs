@@ -14,9 +14,14 @@ internal static class Program
             .OnAfterUpdateFastCallback(_ => RefreshShellIcons())
             .Run();
 
+        // Check GitHub for a newer version in the background; it installs after the app closes.
+        BackgroundUpdate.Start(MainWindow.RepoUrl);
+
         var app = new App();
         app.InitializeComponent();
         app.Run();
+
+        BackgroundUpdate.ApplyOnExit();
     }
 
     private const int ShcneAssocChanged = 0x08000000;
