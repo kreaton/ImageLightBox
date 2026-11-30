@@ -23,7 +23,7 @@ Page through thumbnails of every file under a folder, and delete, move or copy a
 
 The installer isn't code-signed, so Windows may warn you about it. To continue, choose **More info → Run anyway**.
 
-To get a newer version later, click the ⓘ button and choose **Check for updates**. To remove the app, use **Settings → Apps → Installed apps** in Windows.
+The app checks for a newer version each time it starts, downloads it in the background and installs it when you close the app. To update right away, click the ⓘ button and choose **Check for updates**. To remove the app, use **Settings → Apps → Installed apps** in Windows.
 
 ## Using it
 
@@ -66,7 +66,7 @@ After a scan, every file is checked in the background, and round tags appear at 
 
 Show on map, in the right-click menu or on L, is available for a file with a GPS position: most phone photos, and iPhone movies. It opens OpenStreetMap in a small window, which keeps following the selection until you close it, without reloading. Closing it only hides it, so it opens again at once.
 
-Map tiles come from openstreetmap.org, so which part of the map you're looking at goes there, but only while the map window is open. **Check for updates** contacts GitHub when you choose it. Nothing else leaves the PC. The window needs the WebView2 runtime that comes with Windows 11, and without it the map opens in your browser. The map page itself is drawn by [Leaflet](https://leafletjs.com) 1.9.4, in `ImageLightBox.Wpf\Map`.
+Map tiles come from openstreetmap.org, so which part of the map you're looking at goes there, but only while the map window is open. The update check contacts GitHub when the app starts, and when you choose **Check for updates**. Nothing else leaves the PC. The window needs the WebView2 runtime that comes with Windows 11, and without it the map opens in your browser. The map page itself is drawn by [Leaflet](https://leafletjs.com) 1.9.4, in `ImageLightBox.Wpf\Map`.
 
 If the page hasn't loaded after 15 seconds, the window offers to open the place in your browser instead. Each loading stage is timed in `%LOCALAPPDATA%\ImageLightBox\map.log`, which never holds a location.
 
@@ -125,7 +125,7 @@ dotnet test ImageLightBox.Tests
 
 Every push to `main` runs the tests, builds the app on GitHub Actions and publishes a new release, one patch version higher than the last (`.github/workflows/release.yml`). To push without releasing, add `[skip ci]` to the commit message. You can also start a release by hand from the repository's Actions tab, or run `ImageLightBox.Wpf\BuildRelease.ps1` locally. Add `-LocalOnly` to build without uploading.
 
-The repository must stay public, because **Check for updates** reads its releases without logging in.
+The repository must stay public, because the update check reads its releases without logging in.
 
 ## License & Authorship
 
