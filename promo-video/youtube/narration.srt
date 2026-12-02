@@ -1,0 +1,83 @@
+1
+00:00:00,300 --> 00:00:01,900
+Image Lightbox.
+
+2
+00:00:04,038 --> 00:00:06,599
+Thousands of photos. One afternoon.
+
+3
+00:00:07,149 --> 00:00:09,149
+Look. Decide. Next.
+
+4
+00:00:10,259 --> 00:00:15,931
+Point it at a folder. Every photo under it shows up, subfolders too.
+
+5
+00:00:16,481 --> 00:00:20,881
+Forty thumbnails at a glance, or four up close.
+
+6
+00:00:22,703 --> 00:00:27,503
+Click a photo for its camera, exposure, date and GPS.
+
+7
+00:00:28,924 --> 00:00:34,124
+Star a folder to keep it. Control D lists your favorites.
+
+8
+00:00:35,146 --> 00:00:41,946
+Photos in iCloud or OneDrive stay in the cloud. Nothing downloads until you press G.
+
+9
+00:00:42,923 --> 00:00:48,923
+Every file is checked for duplicates, wrong extensions and dates that don't match.
+
+10
+00:00:50,700 --> 00:00:57,500
+Same photo twice? K keeps this one and sends its twin to the Recycle Bin.
+
+11
+00:00:58,477 --> 00:01:03,677
+Blurred. Too dark. Seen it. Delete is one key per photo.
+
+12
+00:01:06,254 --> 00:01:11,926
+X fixes a wrong extension. T sets the file date to the date taken.
+
+13
+00:01:12,476 --> 00:01:17,676
+M moves the keepers to their own folder. C copies them.
+
+14
+00:01:18,698 --> 00:01:23,098
+F2 renames. Right-click for every action and its key.
+
+15
+00:01:24,919 --> 00:01:31,319
+Enter for full screen. The arrow keys step through, and every key still works.
+
+16
+00:01:32,696 --> 00:01:39,496
+L shows where it was taken, and the map follows you to the next photo.
+
+17
+00:01:40,473 --> 00:01:44,073
+Movies show a frame. Enter plays them.
+
+18
+00:01:45,140 --> 00:01:47,940
+One key for every decision.
+
+19
+00:01:52,917 --> 00:01:56,917
+Free and open source, under the MIT license.
+
+20
+00:01:57,583 --> 00:02:00,383
+Image Lightbox. Look. Decide. Next.
+
+21
+00:02:02,249 --> 00:02:07,449
+Download it free from GitHub. The link is in the description.

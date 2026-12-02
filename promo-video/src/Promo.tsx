@@ -112,6 +112,44 @@ const Exif = () => (
 	</>
 );
 
+const Favorites = () => {
+	const beat = useBeat();
+	return (
+		<>
+			<Caption kicker="New" title="Your folders, one click away" sub="The star after the path adds a favorite. Ctrl+D lists them all, and Enter opens one." subDelay={14}>
+				<div style={{marginTop: 44, display: 'flex', alignItems: 'center', gap: 14, height: 90}}>
+					<PressKey at={[beat(3)]}>Ctrl+D</PressKey>
+				</div>
+			</Caption>
+			<Flip
+				shots={[
+					{at: 0, node: <Shot name="fav-star" from={WHOLE} to={{x: 0.6, y: 0.1, z: 1.9}} moveFrames={beat(2.5)} phone={{from: {x: 0.62, y: 0.08, z: 2.2}}} />},
+					{at: beat(3), node: <Shot name="fav-list" from={{x: 0.5, y: 0.5, z: 1.35}} to={{x: 0.5, y: 0.5, z: 1.55}} enter={false} phone={{from: {x: 0.5, y: 0.5, z: 1.9}}} />},
+				]}
+			/>
+		</>
+	);
+};
+
+const Cloud = () => {
+	const beat = useBeat();
+	return (
+		<>
+			<Caption kicker="New" title="Cloud photos stay in the cloud" sub="Opening an iCloud or OneDrive folder downloads nothing. A badge marks each file still online, and G downloads one." subDelay={16}>
+				<div style={{marginTop: 44, display: 'flex', alignItems: 'center', gap: 14, height: 90}}>
+					<PressKey at={[beat(5)]}>G</PressKey>
+				</div>
+			</Caption>
+			<Flip
+				shots={[
+					{at: 0, node: <Shot name="cloud-grid" from={WHOLE} to={{x: 0.48, y: 0.42, z: 1.3}} moveFrames={beat(4)} phone={{from: {x: 0.5, y: 0.35, z: 1.5}, to: {x: 0.55, y: 0.5, z: 1.7}}} />},
+					{at: beat(5), node: <Shot name="cloud-menu" from={{x: 0.4, y: 0.42, z: 1.4}} to={{x: 0.38, y: 0.45, z: 1.6}} enter={false} phone={{from: {x: 0.5, y: 0.48, z: 1.9}}} />},
+				]}
+			/>
+		</>
+	);
+};
+
 // ---------------------------------------------------------------- problems and clean-up
 
 const TAGS: [string, string, string][] = [
@@ -143,7 +181,7 @@ const Problems = () => {
 	const third = Math.round(durationInFrames / 3);
 	return (
 		<>
-			<Caption kicker="New" title="It spots what's wrong" sub="Every file is checked while you look. A round tag marks each problem, and the bottom bar counts them." subDelay={14}>
+			<Caption kicker="Checks" title="It spots what's wrong" sub="Every file is checked while you look. A round tag marks each problem, and the bottom bar counts them." subDelay={14}>
 				<div style={{marginTop: phone ? 30 : 44, display: 'flex', flexDirection: phone ? 'row' : 'column', gap: phone ? 26 : 20}}>
 					{TAGS.map(([letter, color, label], i) => (
 						<Tag key={letter} letter={letter} color={color} label={label} delay={i * third + 4} />
@@ -173,7 +211,7 @@ const KeepThis = () => {
 			<Flip
 				shots={[
 					{at: 0, node: <Shot name="dup-selected" from={WHOLE} to={{x: 0.72, y: 0.22, z: 1.4}} moveFrames={30} phone={{from: {x: 0.72, y: 0.22, z: 1.5}, to: {x: 0.75, y: 0.2, z: 1.9}}} />},
-					{at: beat(3), node: <Shot name="dup-confirm" from={{x: 0.62, y: 0.45, z: 1.35}} to={{x: 0.63, y: 0.5, z: 1.6}} moveFrames={20} enter={false} phone={{from: {x: 0.63, y: 0.5, z: 2}}} />},
+					{at: beat(3), node: <Shot name="dup-confirm" from={{x: 0.64, y: 0.5, z: 1.35}} to={{x: 0.65, y: 0.55, z: 1.6}} moveFrames={20} enter={false} phone={{from: {x: 0.65, y: 0.55, z: 2}}} />},
 					{at: beat(6), node: <Shot name="dup-gone" from={{x: 0.72, y: 0.22, z: 1.4}} to={{x: 0.55, y: 0.45, z: 1.1}} moveFrames={30} enter={false} phone={{from: {x: 0.75, y: 0.2, z: 1.9}, to: {x: 0.66, y: 0.3, z: 1.4}}} />},
 				]}
 			/>
@@ -188,7 +226,7 @@ const Rapid = () => {
 	const presses = [1, 3, 5].map((i) => beat(1.25 * i + 1.25));
 	return (
 		<>
-			<Caption title="Blurred. Too dark. Seen it." sub="Turn off the question, and it's one key per photo: Del deletes, K clears out a twin." subDelay={14}>
+			<Caption title="Blurred. Too dark. Seen it." sub="Turn off the question, and Del is one key per photo. K clears out a twin." subDelay={14}>
 				<div style={{marginTop: 44, display: 'flex', alignItems: 'center', gap: 22, height: 90}}>
 					<PressKey at={presses.slice(0, 2)}>Del</PressKey>
 					<PressKey at={presses.slice(2)}>K</PressKey>
@@ -216,9 +254,9 @@ const Fixes = () => {
 			</Caption>
 			<Flip
 				shots={[
-					{at: 0, node: <Shot name="ext-menu" from={{x: 0.7, y: 0.65, z: 1.15}} to={{x: 0.76, y: 0.78, z: 1.5}} moveFrames={30} phone={{from: {x: 0.76, y: 0.8, z: 1.75}}} />},
-					{at: beat(2), node: <Shot name="ext-done" from={{x: 0.66, y: 0.6, z: 1.6}} to={{x: 0.6, y: 0.55, z: 1.35}} moveFrames={24} enter={false} phone={{from: {x: 0.66, y: 0.6, z: 1.9}}} />},
-					{at: beat(4), node: <Shot name="dates-confirm" from={{x: 0.25, y: 0.9, z: 1.6}} to={{x: 0.62, y: 0.5, z: 1.45}} moveFrames={26} enter={false} phone={{from: {x: 0.62, y: 0.5, z: 1.9}}} />},
+					{at: 0, node: <Shot name="ext-menu" from={{x: 0.7, y: 0.5, z: 1.15}} to={{x: 0.76, y: 0.42, z: 1.5}} moveFrames={30} phone={{from: {x: 0.76, y: 0.42, z: 1.75}}} />},
+					{at: beat(2), node: <Shot name="ext-done" from={{x: 0.67, y: 0.6, z: 1.6}} to={{x: 0.6, y: 0.55, z: 1.35}} moveFrames={24} enter={false} phone={{from: {x: 0.67, y: 0.6, z: 1.9}}} />},
+					{at: beat(4), node: <Shot name="dates-confirm" from={{x: 0.25, y: 0.9, z: 1.6}} to={{x: 0.65, y: 0.55, z: 1.45}} moveFrames={26} enter={false} phone={{from: {x: 0.65, y: 0.55, z: 1.9}}} />},
 					{at: beat(6), node: <Shot name="dates-done" from={{x: 0.6, y: 0.35, z: 1.4}} to={{x: 0.55, y: 0.4, z: 1.15}} moveFrames={30} enter={false} phone={{from: {x: 0.62, y: 0.35, z: 1.6}}} />},
 				]}
 			/>
@@ -239,7 +277,7 @@ const Move = () => {
 			<Flip
 				shots={[
 					{at: 0, node: <Shot name="move-selected" from={WHOLE} to={{x: 0.8, y: 0.4, z: 1.3}} moveFrames={30} phone={{from: {x: 0.8, y: 0.4, z: 1.5}}} />},
-					{at: beat(2), node: <Shot name="move-confirm" from={{x: 0.56, y: 0.52, z: 1.6}} enter={false} phone={{from: {x: 0.56, y: 0.52, z: 1.9}}} />},
+					{at: beat(2), node: <Shot name="move-confirm" from={{x: 0.65, y: 0.54, z: 1.6}} enter={false} phone={{from: {x: 0.65, y: 0.54, z: 1.9}}} />},
 					{at: beat(5), node: <Shot name="move-done" from={{x: 0.12, y: 0.98, z: 1.9}} to={{x: 0.5, y: 0.5, z: 1}} moveFrames={40} enter={false} phone={{from: {x: 0.12, y: 0.98, z: 2.2}, to: {x: 0.62, y: 0.45, z: 1.25}}} />},
 				]}
 			/>
@@ -258,7 +296,7 @@ const Rename = () => {
 			</Caption>
 			<Flip
 				shots={[
-					{at: 0, node: <Shot name="context-menu" from={WHOLE} to={{x: 0.38, y: 0.56, z: 1.45}} moveFrames={30} phone={{from: {x: 0.38, y: 0.56, z: 1.7}}} />},
+					{at: 0, node: <Shot name="context-menu" from={WHOLE} to={{x: 0.38, y: 0.6, z: 1.45}} moveFrames={30} phone={{from: {x: 0.38, y: 0.6, z: 1.7}}} />},
 					{at: beat(3), node: <Shot name="rename-typed" from={{x: 0.49, y: 0.49, z: 1.7}} enter={false} phone={{from: {x: 0.49, y: 0.49, z: 2}}} />},
 					{at: beat(6), node: <Shot name="rename-done" from={{x: 0.88, y: 0.4, z: 1.7}} to={{x: 0.7, y: 0.42, z: 1.3}} moveFrames={30} enter={false} phone={{from: {x: 0.88, y: 0.4, z: 1.9}}} />},
 				]}
@@ -323,8 +361,8 @@ const MapScene = () => {
 
 const Movies = () => (
 	<>
-		<Caption title="Movies in the pile, too" sub="JPEG, HEIC, PNG, GIF, TIFF and WebP show as pictures. Anything else gets an icon, and O opens it in its own program." subDelay={14} />
-		<Shot name="video-selected" from={WHOLE} to={{x: 0.42, y: 0.45, z: 1.3}} moveFrames={40} phone={{from: {x: 0.67, y: 0.6, z: 1.5}}} />
+		<Caption kicker="New" title="Movies show a frame" sub="A frame from the film and a play badge, in any format Windows can play. Enter plays it, and the side pane gives its length." subDelay={14} />
+		<Shot name="video-selected" from={WHOLE} to={{x: 0.6, y: 0.5, z: 1.3}} moveFrames={40} phone={{from: {x: 0.79, y: 0.6, z: 1.6}}} />
 	</>
 );
 
@@ -361,6 +399,8 @@ const Keyboard = () => {
 		[['T'], 'Date to date taken'],
 		[['O'], 'Open in its program'],
 		[['E'], 'Show in Explorer'],
+		[['G'], 'Download from the cloud'],
+		[['Ctrl', 'D'], 'Favorite folders'],
 	];
 	return (
 		<>
@@ -414,7 +454,7 @@ const OpenSource = () => {
 				{REPO}
 			</div>
 			<div style={{fontSize: 36, fontWeight: 400, color: '#d8d8e4', marginTop: 34, opacity: interpolate(frame, [36, 50], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})}}>
-				No account, no cloud. Your photos stay on your PC.
+				No account, no upload. Your photos stay on your PC, and updates install themselves.
 			</div>
 		</AbsoluteFill>
 	);
@@ -479,7 +519,7 @@ const Credits = () => {
 				))}
 				<Credit label="Source code (MIT)" value={REPO} delay={6 + CREDIT_ROWS.length * 6} />
 				<div style={{fontSize: 28, fontWeight: 400, color: '#d8d8e4', marginTop: 8, opacity: interpolate(frame, [40, 60], [0, 1], {extrapolateRight: 'clamp'})}}>
-					© 2026 Per Hejndorf · Version 1.0.9
+					© 2026 Per Hejndorf · Version 1.0.11
 				</div>
 			</div>
 			<AbsoluteFill style={{background: '#000', opacity: fade}} />
@@ -494,15 +534,15 @@ const musicVolume = (end: number, fadeFrom: number) => (frame: number) =>
 
 export const Promo = () => (
 	<AbsoluteFill style={{background: '#0b0a12'}}>
-		<Html5Audio src={staticFile('music.mp3')} volume={musicVolume(TOTAL_FRAMES, b(143))} />
+		<Html5Audio src={staticFile('music.mp3')} volume={musicVolume(TOTAL_FRAMES, b(161))} />
 		<Stage />
 		<Beats from={0} to={12}>
 			<Prints count={16} clearCaption={false} />
 		</Beats>
-		<Beats from={12} to={90}>
+		<Beats from={12} to={108}>
 			<Prints />
 		</Beats>
-		<Beats from={100} to={148}>
+		<Beats from={118} to={166}>
 			<Prints count={16} />
 		</Beats>
 		<Visualizer />
@@ -514,22 +554,24 @@ export const Promo = () => (
 		<Beats from={12} to={20}><OpenFolder /></Beats>
 		<Beats from={20} to={28}><Sizes /></Beats>
 		<Beats from={28} to={36}><Exif /></Beats>
+		<Beats from={36} to={44}><Favorites /></Beats>
+		<Beats from={44} to={54}><Cloud /></Beats>
 
-		<Beats from={36} to={46}><Problems /></Beats>
-		<Beats from={46} to={56}><KeepThis /></Beats>
-		<Beats from={56} to={66}><Rapid /></Beats>
-		<Beats from={66} to={74}><Fixes /></Beats>
-		<Beats from={74} to={82}><Move /></Beats>
-		<Beats from={82} to={90}><Rename /></Beats>
+		<Beats from={54} to={64}><Problems /></Beats>
+		<Beats from={64} to={74}><KeepThis /></Beats>
+		<Beats from={74} to={84}><Rapid /></Beats>
+		<Beats from={84} to={92}><Fixes /></Beats>
+		<Beats from={92} to={100}><Move /></Beats>
+		<Beats from={100} to={108}><Rename /></Beats>
 
-		<Beats from={90} to={100}><FullScreen /></Beats>
-		<Beats from={100} to={110}><MapScene /></Beats>
-		<Beats from={110} to={116}><Movies /></Beats>
-		<Beats from={116} to={126}><Keyboard /></Beats>
+		<Beats from={108} to={118}><FullScreen /></Beats>
+		<Beats from={118} to={128}><MapScene /></Beats>
+		<Beats from={128} to={134}><Movies /></Beats>
+		<Beats from={134} to={144}><Keyboard /></Beats>
 
-		<Beats from={126} to={132}><OpenSource /></Beats>
-		<Beats from={132} to={138}><Finale /></Beats>
-		<Beats from={138} to={148}><Credits /></Beats>
+		<Beats from={144} to={150}><OpenSource /></Beats>
+		<Beats from={150} to={156}><Finale /></Beats>
+		<Beats from={156} to={166}><Credits /></Beats>
 	</AbsoluteFill>
 );
 
@@ -583,7 +625,7 @@ const PhoneEnding = () => {
 				))}
 				<Credit label="Free and open source, MIT" value={REPO} delay={10 + CREDIT_ROWS.length * 3} />
 				<div style={{fontSize: 32, fontWeight: 400, color: '#d8d8e4', marginTop: 10, opacity: interpolate(frame, [24, 36], [0, 1], {extrapolateRight: 'clamp'})}}>
-					© 2026 Per Hejndorf · Version 1.0.9 · For Windows
+					© 2026 Per Hejndorf · Version 1.0.11 · For Windows
 				</div>
 			</div>
 			<AbsoluteFill style={{background: '#000', opacity: fade}} />
@@ -608,13 +650,13 @@ export const PromoShort = () => (
 
 		<Beats from={9} to={17}><OpenFolder /></Beats>
 
-		{/* A Short has to stay under a minute, so the sizes, EXIF, move, rename, movies and keyboard scenes are left out. */}
+		{/* A Short has to stay under a minute, so the sizes, EXIF, favorites, move, rename, map, movies and keyboard scenes are left out. */}
 		<Beats from={17} to={25}><Problems /></Beats>
 		<Beats from={25} to={33}><KeepThis /></Beats>
 		<Beats from={33} to={41}><Rapid /></Beats>
 		<Beats from={41} to={49}><Fixes /></Beats>
 		<Beats from={49} to={57}><FullScreen /></Beats>
-		<Beats from={57} to={64}><MapScene /></Beats>
+		<Beats from={57} to={64}><Cloud /></Beats>
 
 		<Sequence from={b(64)} durationInFrames={SHORT_FRAMES - b(64)}><PhoneEnding /></Sequence>
 	</AbsoluteFill>

@@ -7,6 +7,7 @@ EXIF from a fictional camera (the "Northwind Trail 12") and GPS positions of rea
 and the map have something to show. A few deliberate rejects (a blurred shot, a dark one, duplicates) give the
 clean-up scenes something to delete. The duplicates are byte-for-byte copies, one PNG is named .jpg, and the
 museum folder's file dates are a later copy date, so the app's D, E and T checks each find something.
+Next to the output folder it also writes "iCloud Photos", whose files are marked as online only for the cloud scene.
 """
 import datetime
 import os
@@ -128,3 +129,36 @@ if video:
 
 os.makedirs(os.path.join(out, "Keepers"), exist_ok=True)
 print("Library written to", out)
+
+# A second folder next to the library, for the cloud scene: phone photos that are "online only", like files that
+# iCloud or OneDrive haven't downloaded. The app reads only the attributes, so the Offline attribute is enough.
+# Windows must have cached the thumbnails before that, or every tile says "In the cloud".
+CLOUD = ["gericault", "israels", "molteni", "ramboux", "robert", "scheffer", "dellorto", "florence",
+         "ciardi", "lunde", "holsoe", "livorno", "haimann", "olives", "faccioli", "sonne"]
+cloud = os.path.join(os.path.dirname(os.path.abspath(out)), "iCloud Photos")
+if os.path.exists(cloud):
+    for name in os.listdir(cloud):
+        os.chmod(os.path.join(cloud, name), 0o666)
+    shutil.rmtree(cloud)
+os.makedirs(cloud)
+
+
+def save_cloud(i):
+    src = os.path.join(paintings, CLOUD[i] + ".jpg")
+    if not os.path.exists(src):
+        src = os.path.join(paintings, CLOUD[i] + ".png")
+    save(src, os.path.join(cloud, f"IMG_{4101 + i}.JPG"), datetime.datetime(2025, 7, 3, 10) + datetime.timedelta(hours=i * 3))
+
+
+for i in range(13):
+    save_cloud(i)
+input(f"Open {cloud} in File Explorer with large icons, wait for the thumbnails, close it, then press Enter. ")
+for i in range(13, len(CLOUD)):
+    save_cloud(i)  # Written after Explorer looked, so these have no thumbnail and show the "In the cloud" tile.
+if os.name == "nt":
+    import ctypes
+    OFFLINE = 0x1000
+    for name in os.listdir(cloud):
+        path = os.path.join(cloud, name)
+        ctypes.windll.kernel32.SetFileAttributesW(path, ctypes.windll.kernel32.GetFileAttributesW(path) | OFFLINE)
+print("Cloud folder written to", cloud)

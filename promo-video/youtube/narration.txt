@@ -1,0 +1,21 @@
+01	00:00	Image Lightbox.
+02	00:04	Thousands of photos. One afternoon.
+03	00:07	Look. Decide. Next.
+04	00:10	Point it at a folder. Every photo under it shows up, subfolders too.
+05	00:16	Forty thumbnails at a glance, or four up close.
+06	00:22	Click a photo for its camera, exposure, date and GPS.
+07	00:28	Star a folder to keep it. Control D lists your favorites.
+08	00:35	Photos in iCloud or OneDrive stay in the cloud. Nothing downloads until you press G.
+09	00:42	Every file is checked for duplicates, wrong extensions and dates that don't match.
+10	00:50	Same photo twice? K keeps this one and sends its twin to the Recycle Bin.
+11	00:58	Blurred. Too dark. Seen it. Delete is one key per photo.
+12	01:06	X fixes a wrong extension. T sets the file date to the date taken.
+13	01:12	M moves the keepers to their own folder. C copies them.
+14	01:18	F2 renames. Right-click for every action and its key.
+15	01:24	Enter for full screen. The arrow keys step through, and every key still works.
+16	01:32	L shows where it was taken, and the map follows you to the next photo.
+17	01:40	Movies show a frame. Enter plays them.
+18	01:45	One key for every decision.
+19	01:52	Free and open source, under the MIT license.
+20	01:57	Image Lightbox. Look. Decide. Next.
+21	02:02	Download it free from GitHub. The link is in the description.

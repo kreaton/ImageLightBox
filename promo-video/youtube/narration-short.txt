@@ -1,0 +1,10 @@
+01	00:00	Image Lightbox. Thousands of photos. One afternoon.
+02	00:04	Look. Decide. Next.
+03	00:07	Point it at a folder, and every photo under it shows up.
+04	00:14	It finds duplicates, wrong extensions and dates that don't match.
+05	00:20	Same photo twice? K keeps one and bins the other.
+06	00:26	Blurred. Too dark. Delete is one key per photo.
+07	00:32	X fixes the extension. T fixes the date.
+08	00:39	Enter for full screen, and the arrow keys step through.
+09	00:45	iCloud and OneDrive photos stay in the cloud.
+10	00:50	Free and open source. The link is in the description.
