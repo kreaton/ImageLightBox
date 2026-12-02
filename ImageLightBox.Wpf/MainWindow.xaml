@@ -150,6 +150,56 @@
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="Foreground" Value="White" />
         </Style>
+
+        <!-- A round icon button: the favorite star after the source path, and remove on a favorites row. -->
+        <Style x:Key="CircleButton" TargetType="Button">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="Root" Background="Transparent">
+                            <Ellipse x:Name="Hover" Fill="White" Opacity="0" />
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hover" Property="Opacity" Value="0.14" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Hover" Property="Opacity" Value="0.06" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.35" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RowIconButton" TargetType="Button" BasedOn="{StaticResource CircleButton}">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+
+        <!-- The small badges at the top left of a thumbnail: in the cloud, and video. -->
+        <Style x:Key="Badge" TargetType="Border">
+            <Setter Property="Background" Value="#B0000000" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="6,3" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+        </Style>
+        <Style x:Key="BadgeIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
     </Window.Resources>
 
     <Grid ClipToBounds="True">
@@ -177,12 +227,21 @@
 
             <!-- Source folder and thumbnail size -->
             <DockPanel Margin="0,0,0,12">
-                <TextBlock Text="Source" Foreground="{StaticResource TextSecondary}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <Button Style="{StaticResource PillButton}" Click="OnBrowse" Margin="0,0,10,0" ToolTip="Choose the source folder">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ButtonIcon}" Text="&#xE838;" />
+                        <TextBlock Text="Browse" />
+                    </StackPanel>
+                </Button>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Style="{StaticResource PillButton}" Click="OnBrowse" Margin="10,0,0,0">
+                    <!-- Outline star: add the open folder to the favorites. Filled yellow: it is one, and a click removes it. -->
+                    <Button x:Name="FavoriteStar" Style="{StaticResource CircleButton}" Click="OnToggleFavorite" Focusable="False"
+                            Margin="4,0,0,0" Content="&#xE734;" ToolTipService.ShowOnDisabled="True" />
+                    <Button Style="{StaticResource PillButton}" Click="OnFavorites" Focusable="False" Margin="10,0,0,0"
+                            ToolTip="Open one of your favorite folders (Ctrl+D)">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource ButtonIcon}" Text="&#xE838;" />
-                            <TextBlock Text="Browse" />
+                            <TextBlock Style="{StaticResource ButtonIcon}" Text="&#xE728;" />
+                            <TextBlock Text="Favorites" />
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource AccentPill}" Content="Open" Click="OnOpen" Margin="10,0,0,0" />
@@ -298,6 +357,9 @@
                                                 <MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE787;" /></MenuItem.Icon>
                                             </MenuItem>
                                             <Separator />
+                                            <MenuItem Header="Download from the cloud" InputGestureText="G" Click="OnDownload" IsEnabled="{Binding IsCloudOnly}">
+                                                <MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE896;" /></MenuItem.Icon>
+                                            </MenuItem>
                                             <MenuItem Header="Open with default program" InputGestureText="O" Click="OnOpenWithDefault">
                                                 <MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE8A7;" /></MenuItem.Icon>
                                             </MenuItem>
@@ -320,6 +382,16 @@
                                             </Viewbox>
                                             <TextBlock Text="{Binding IconLabel}" FontSize="13" FontWeight="SemiBold" Margin="0,6,0,0"
                                                        HorizontalAlignment="Center" Foreground="{StaticResource TextSecondary}" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,6,0,0">
+                                            <Border Style="{StaticResource Badge}" ToolTip="In the cloud: not downloaded to this PC. Press G to download it."
+                                                    Visibility="{Binding IsCloudOnly, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Style="{StaticResource BadgeIcon}" Text="&#xE753;" />
+                                            </Border>
+                                            <Border Style="{StaticResource Badge}" ToolTip="Video: press Enter to play it"
+                                                    Visibility="{Binding IsVideo, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Style="{StaticResource BadgeIcon}" Text="&#xE768;" />
+                                            </Border>
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0">
                                             <Border Style="{StaticResource FlagTag}" Background="#F5A524" ToolTip="{Binding ExtensionTip}"
@@ -388,6 +460,69 @@
                 </StackPanel>
                 <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource TextTertiary}" TextTrimming="CharacterEllipsis" />
             </DockPanel>
+        </Grid>
+
+        <!-- Favorites card. A click outside it or Esc closes it. -->
+        <Grid x:Name="FavoritesOverlay" Background="#B2000000" Visibility="Collapsed" MouseLeftButtonDown="OnFavoritesOverlayClick">
+            <Border Width="640" CornerRadius="18" Background="#FF22222E" BorderBrush="#40FFFFFF" BorderThickness="1"
+                    Padding="26,24,26,22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    MouseLeftButtonDown="OnAboutCardClick">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="50" ShadowDepth="14" Direction="270" Opacity="0.7" />
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock Text="Favorite folders" FontSize="21" FontWeight="SemiBold" />
+                    <TextBlock x:Name="FavoritesHint" Margin="2,8,0,8" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextTertiary}" />
+                    <ListBox x:Name="FavoritesList" Height="340" Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
+                             MouseDoubleClick="OnFavoritesDoubleClick" SelectionChanged="OnFavoritesSelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="2,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.Style>
+                                        <Style TargetType="Grid">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                                                    <Setter Property="ToolTip" Value="Not available: the folder is gone or its drive is not connected" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Grid.Style>
+                                    <!-- Dimmed when the folder is gone or its drive is not connected. -->
+                                    <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                                                        <Setter Property="Opacity" Value="0.38" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextPrimary}" />
+                                        <TextBlock Text="{Binding Path}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSecondary}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Style="{StaticResource RowIconButton}" Content="&#xE711;" VerticalAlignment="Center"
+                                            Click="OnFavoriteRemove" ToolTip="Remove from favorites (the folder itself is not touched)" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Grid Margin="0,14,0,0">
+                        <TextBlock Text="↑ ↓ select   •   Enter open   •   Del remove   •   Esc close" FontSize="12"
+                                   VerticalAlignment="Center" Foreground="{StaticResource TextTertiary}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Style="{StaticResource PillButton}" Content="Close" MinWidth="96" Click="OnFavoritesClose" />
+                            <Button x:Name="FavoritesOpenButton" Style="{StaticResource AccentPill}" Content="Open" MinWidth="96"
+                                    Margin="10,0,0,0" Click="OnFavoritesOpen" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
         </Grid>
 
         <!-- About card. A click outside it or Esc closes it. -->

@@ -29,7 +29,7 @@ The app checks for a newer version each time it starts, downloads it in the back
 
 Enter a source folder and press Enter. Files show up while the scan runs, sorted like Explorer, one folder at a time with subfolders after it.
 
-JPEG, HEIC, PNG, GIF, BMP, TIFF and WebP files show as pictures. Anything else, such as a `.mov`, gets an icon with its type and file name, and can be deleted, moved or copied just the same.
+JPEG, HEIC, PNG, GIF, BMP, TIFF and WebP files show as pictures. Videos such as `.mp4` and `.mov` show a frame from the video, with a ▷ badge, in every format Windows itself can play (HEVC needs Microsoft's HEVC Video Extensions). Anything else gets an icon with its type and file name, and can be deleted, moved or copied just the same.
 
 Left-click selects a file and shows its EXIF on the left, or for a movie its duration, size and camera details. Right-click a file for everything you can do with it: delete, move, copy, rename, full screen, map, and the fixes below. Each has a key too. After a delete or move the next file moves into its place and is selected, ready for the next decision.
 
@@ -49,10 +49,28 @@ Left-click selects a file and shows its EXIF on the left, or for a movie its dur
 | T | Set the file date to the date taken |
 | O | Open with the default program |
 | E | Show in File Explorer |
+| G | Download from the cloud |
+| Ctrl+D | Favorite folders |
 | Esc | Deselect, or leave full screen |
 | F1 | About ImageLightBox |
 
 In full screen, the arrow keys step through files, and the letter keys, Delete and F2 work the same.
+
+## Favorite folders
+
+Click the star after the source path to add the open folder to your favorites. It turns into a filled yellow star whenever a favorite is open; click it again to remove the folder.
+
+Click **Favorites** (or press Ctrl+D) to see your favorite folders, sorted by name. Double-click a folder, or select it and press Enter, to open it. A folder that's gone, or whose drive isn't connected right now, is dimmed and can't be opened. It stays in the list so it works again once the drive is back. The ✕ button on each row (or Del) removes a folder from the list; the folder itself isn't touched.
+
+## Files in iCloud, OneDrive and other clouds
+
+Cloud providers such as iCloud, OneDrive, Dropbox and Google Drive can keep a file "online only": it's listed in the folder, but its content is still in the cloud, and any program that opens it downloads it. ImageLightBox never opens such a file by itself, so opening a folder of thousands of cloud photos downloads nothing.
+
+- A file in the cloud has a ☁ badge. Its thumbnail is the one Windows already has cached, if any; otherwise the tile says **In the cloud**. The side pane shows its name, size and date, but no EXIF.
+- **G** (or **Download from the cloud** in the right-click menu) downloads the selected file. It then shows, and is checked, like any other.
+- Full screen downloads the file you're looking at, one at a time as you step through.
+- Duplicates, extensions and dates aren't checked for files in the cloud; the bottom bar says how many were left out.
+- Opening with the default program, copying and playing a video download the file too, as those need its content.
 
 ## Duplicates, wrong extensions and dates
 
@@ -72,7 +90,7 @@ If the page hasn't loaded after 15 seconds, the window offers to open the place 
 
 ## Videos
 
-Enter, double-click, and the menu item that says Play for a video all open it in its default player. Other files that aren't images only get their icon.
+Enter, double-click, and the menu item that says Play for a video all open it in its default player. Its thumbnail comes from Windows: the one File Explorer shows, or else a frame Windows decodes from about a second in, which is how videos inside the iCloud folder get one, since iCloud doesn't let Explorer make thumbnails there.
 
 ## Good to know
 
@@ -105,7 +123,7 @@ Made by Per Hejndorf, with Claude (Anthropic). The same credits are on the About
 
 | Project | Description |
 | --- | --- |
-| `ImageLightBox.Core` | Scanning, file actions, grid maths and EXIF, with no UI |
+| `ImageLightBox.Core` | Scanning, file actions, grid maths, EXIF, favorites and cloud placeholders, with no UI |
 | `ImageLightBox.Wpf` | The app, built with WPF's Fluent theme in dark and styled like [Audiofile Player](https://github.com/kreaton/AudiofilePlayer) |
 | `ImageLightBox.Tests` | xUnit tests of the core |
 

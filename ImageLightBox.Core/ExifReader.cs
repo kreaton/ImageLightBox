@@ -36,6 +36,13 @@ public static class ExifReader
             entries.Add(new(FileSection, "Size", FormatSize(info.Length)));
             entries.Add(new(FileSection, "Modified", info.LastWriteTime.ToString("g")));
 
+            // Opening it would download it.
+            if (CloudFile.IsCloudOnly(info.Attributes))
+            {
+                entries.Add(new(FileSection, "Cloud", "Not downloaded to this PC, so its metadata isn't read. Download it with G, or open it full screen."));
+                return new FileDetails(entries, null);
+            }
+
             // Other programs may delete or rename the file while we read it.
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             var directories = ReadDirectories(stream, path);

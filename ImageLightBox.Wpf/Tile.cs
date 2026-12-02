@@ -9,7 +9,9 @@ namespace ImageLightBox.Wpf;
 /// <summary>What stands in for a file with no picture: a Segoe Fluent Icons glyph and a short label.</summary>
 internal static class FileIcon
 {
-    public static string Glyph(string path) => FileKinds.Of(path) switch
+    public const string CloudGlyph = "";
+
+    public static string Glyph(string path, bool cloudOnly = false) => cloudOnly ? CloudGlyph : FileKinds.Of(path) switch
     {
         FileKind.Image => "",
         FileKind.Video => "",
@@ -24,9 +26,11 @@ internal static class FileIcon
 
     public static string OpenGlyph(string path) => IsVideo(path) ? "" : "";
 
-    public static string Label(string path)
+    public static string Label(string path, bool cloudOnly = false)
     {
-        if (FileKinds.IsImage(path))
+        if (cloudOnly)
+            return "In the cloud";
+        if (FileKinds.HasPicture(path))
             return "Can't be shown";
         var extension = Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
         return extension.Length == 0 ? "File" : extension;
@@ -34,18 +38,23 @@ internal static class FileIcon
 }
 
 /// <summary>One file on the current page.</summary>
-internal sealed class Tile(int index, string path) : INotifyPropertyChanged
+internal sealed class Tile(int index, string path, bool isCloudOnly) : INotifyPropertyChanged
 {
     public int Index { get; } = index;
     public string Path { get; } = path;
     public string FileName { get; } = System.IO.Path.GetFileName(path);
-    public string IconGlyph { get; } = FileIcon.Glyph(path);
-    public string IconLabel { get; } = FileIcon.Label(path);
+    public string IconGlyph { get; } = FileIcon.Glyph(path, isCloudOnly);
+    public string IconLabel { get; } = FileIcon.Label(path, isCloudOnly);
     public string OpenLabel { get; } = FileIcon.OpenLabel(path);
     public string OpenGlyph { get; } = FileIcon.OpenGlyph(path);
 
-    /// <summary>Instead of a picture: for a file that isn't an image, or an image that can't be decoded.</summary>
-    public bool ShowIcon => !FileKinds.IsImage(Path) || Failed;
+    /// <summary>Its content is still in the cloud, so the picture is only what Windows had cached, if anything.</summary>
+    public bool IsCloudOnly { get; } = isCloudOnly;
+
+    public bool IsVideo { get; } = FileIcon.IsVideo(path);
+
+    /// <summary>Instead of a picture: for a file that has none, or whose picture can't be had.</summary>
+    public bool ShowIcon => !FileKinds.HasPicture(Path) || Failed;
 
     public BitmapSource? Image
     {

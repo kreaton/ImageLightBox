@@ -1,5 +1,6 @@
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using ImageLightBox.Core;
 
 namespace ImageLightBox.Wpf;
 
@@ -64,7 +65,7 @@ internal sealed class ThumbnailLoader(Dispatcher dispatcher)
         }
     }
 
-    /// <summary>Drops a file that has been deleted or moved.</summary>
+    /// <summary>Drops a file that has been deleted, moved or downloaded from the cloud.</summary>
     public void Forget(string path)
     {
         lock (_lock)
@@ -96,7 +97,7 @@ internal sealed class ThumbnailLoader(Dispatcher dispatcher)
             BitmapSource? image = null;
             try
             {
-                image = ImageDecoder.Decode(request.Path, request.Size);
+                image = Decode(request);
             }
             catch (Exception)
             {
@@ -110,6 +111,16 @@ internal sealed class ThumbnailLoader(Dispatcher dispatcher)
             }
             dispatcher.BeginInvoke(() => Loaded?.Invoke(request, image));
         }
+    }
+
+    /// <summary>A file in the cloud only gets the thumbnail Windows already has, as reading it would download it.</summary>
+    private static BitmapSource? Decode(ImageRequest request)
+    {
+        if (CloudFile.IsCloudOnly(request.Path))
+            return ShellThumbnail.Get(request.Path, request.Size, cacheOnly: true);
+        if (FileKinds.Of(request.Path) == FileKind.Video)
+            return ShellThumbnail.Get(request.Path, request.Size, cacheOnly: false) ?? VideoFrame.Get(request.Path, request.Size);
+        return ImageDecoder.Decode(request.Path, request.Size);
     }
 
     private void Store(ImageRequest request, BitmapSource? image)

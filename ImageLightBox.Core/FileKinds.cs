@@ -8,7 +8,7 @@ public enum FileKind
     Other,
 }
 
-/// <summary>What a file is, by its extension. Only images are ever decoded, as a video can be gigabytes.</summary>
+/// <summary>What a file is, by its extension. Only images are ever decoded, as a video can be gigabytes: Windows makes its thumbnail.</summary>
 public static class FileKinds
 {
     private static readonly HashSet<string> Images = new(StringComparer.OrdinalIgnoreCase)
@@ -31,4 +31,7 @@ public static class FileKinds
     }
 
     public static bool IsImage(string path) => Of(path) == FileKind.Image;
+
+    /// <summary>Images, and videos through the thumbnail Windows makes of them.</summary>
+    public static bool HasPicture(string path) => Of(path) is FileKind.Image or FileKind.Video;
 }
