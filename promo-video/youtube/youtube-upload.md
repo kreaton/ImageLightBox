@@ -2,7 +2,7 @@
 
 Upload at https://studio.youtube.com → Create → Upload videos. Set visibility to Public.
 
-The narration for a dub is in `narration.txt` (one line per scene, with its start time) and `narration.srt` (subtitles timed to the same scenes); the Short has `narration-short.txt` and `narration-short.srt`. The SRT files can also be uploaded as subtitles. `scripts/make-narration.py` writes all four from the timeline.
+The narration for a dub is in `narration.txt` (one line per scene, with its start time) and `narration.srt` (subtitles timed to the same scenes); the Short has `narration-short.txt` and `narration-short.srt`. The SRT files can also be uploaded as subtitles. `narration-da.srt`, `narration-de.srt` and `narration-fr.srt` are the landscape narration in Danish, German and French, on the same timings. `scripts/make-narration.py` writes all of them from the timeline.
 
 ---
 

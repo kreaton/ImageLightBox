@@ -1,0 +1,83 @@
+1
+00:00:00,300 --> 00:00:02,254
+Image Lightbox.
+
+2
+00:00:04,038 --> 00:00:06,599
+Des milliers de photos. Un après-midi.
+
+3
+00:00:07,149 --> 00:00:09,709
+Regarder. Décider. Suivante.
+
+4
+00:00:10,259 --> 00:00:15,931
+Choisissez un dossier. Toutes ses photos apparaissent, sous-dossiers compris.
+
+5
+00:00:16,481 --> 00:00:21,896
+Quarante miniatures d'un coup d'œil, ou quatre en gros plan.
+
+6
+00:00:22,703 --> 00:00:28,374
+Cliquez sur une photo pour voir l'appareil, l'exposition, la date et le GPS.
+
+7
+00:00:28,924 --> 00:00:34,596
+Une étoile ajoute le dossier aux favoris. Contrôle D les affiche.
+
+8
+00:00:35,146 --> 00:00:42,373
+Les photos iCloud ou OneDrive restent dans le cloud. Rien n'est téléchargé avant la touche G.
+
+9
+00:00:42,923 --> 00:00:50,031
+Chaque fichier est vérifié : doublons, mauvaises extensions et dates incohérentes.
+
+10
+00:00:50,700 --> 00:00:57,577
+La même photo deux fois ? K garde celle-ci et envoie son double à la corbeille.
+
+11
+00:00:58,477 --> 00:01:03,739
+Floue. Trop sombre. Déjà vue. Suppr, une touche par photo.
+
+12
+00:01:06,254 --> 00:01:11,926
+X corrige l'extension. T règle la date du fichier sur la prise de vue.
+
+13
+00:01:12,476 --> 00:01:18,122
+M déplace les meilleures dans leur propre dossier. C les copie.
+
+14
+00:01:18,698 --> 00:01:24,113
+F2 renomme. Un clic droit montre chaque action et sa touche.
+
+15
+00:01:24,919 --> 00:01:32,027
+Entrée pour le plein écran. Les flèches font défiler, et chaque touche fonctionne.
+
+16
+00:01:32,696 --> 00:01:38,881
+L montre où la photo a été prise, et la carte vous suit à la suivante.
+
+17
+00:01:40,473 --> 00:01:44,590
+Les vidéos montrent une image du film. Entrée les lance.
+
+18
+00:01:45,140 --> 00:01:48,402
+Une touche pour chaque décision.
+
+19
+00:01:52,917 --> 00:01:56,871
+Gratuit et open source, sous licence MIT.
+
+20
+00:01:57,583 --> 00:02:01,699
+Image Lightbox. Regarder. Décider. Suivante.
+
+21
+00:02:02,249 --> 00:02:08,587
+Téléchargez-le gratuitement sur GitHub. Le lien est dans la description.

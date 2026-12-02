@@ -74,6 +74,102 @@ def write(name, scenes):
     open(os.path.join(out, name + '.srt'), 'w', encoding='utf-8').write('\n'.join(srt))
 
 
+# Translations of the landscape narration, one line per scene in the same order. Key names stay as the keyboard
+# of that language prints them (Strg and Entf in German, Entrée and Suppr in French).
+TRANSLATIONS = {
+    'da': [
+        "Image Lightbox.",
+        "Tusindvis af billeder. Én eftermiddag.",
+        "Se. Beslut. Næste.",
+        "Peg den på en mappe. Alle billeder i den kommer frem, også i undermapperne.",
+        "Fyrre miniaturer på én gang, eller fire helt tæt på.",
+        "Klik på et billede for at se kamera, eksponering, dato og GPS.",
+        "Sæt en stjerne ved en mappe for at gemme den. Control D viser dine favoritter.",
+        "Billeder i iCloud eller OneDrive bliver i skyen. Intet hentes, før du trykker G.",
+        "Hver fil bliver tjekket for dubletter, forkerte filendelser og datoer, der ikke passer.",
+        "Samme billede to gange? K beholder dette og sender tvillingen i papirkurven.",
+        "Sløret. For mørkt. Set før. Delete er én tast pr. billede.",
+        "X retter en forkert filendelse. T sætter filens dato til optagelsesdatoen.",
+        "M flytter de gode over i deres egen mappe. C kopierer dem.",
+        "F2 omdøber. Højreklik for alle handlinger og deres taster.",
+        "Enter giver fuld skærm. Piletasterne bladrer, og alle taster virker stadig.",
+        "L viser, hvor billedet er taget, og kortet følger med til det næste.",
+        "Film viser et billede fra filmen. Enter afspiller dem.",
+        "Én tast for hver beslutning.",
+        "Gratis og open source, under MIT-licensen.",
+        "Image Lightbox. Se. Beslut. Næste.",
+        "Hent den gratis på GitHub. Linket står i beskrivelsen.",
+    ],
+    'de': [
+        "Image Lightbox.",
+        "Tausende Fotos. Ein Nachmittag.",
+        "Ansehen. Entscheiden. Weiter.",
+        "Wähle einen Ordner. Jedes Foto darin erscheint, auch aus Unterordnern.",
+        "Vierzig Vorschaubilder auf einen Blick, oder vier ganz nah.",
+        "Ein Klick auf ein Foto zeigt Kamera, Belichtung, Datum und GPS.",
+        "Ein Stern merkt sich den Ordner. Strg D zeigt deine Favoriten.",
+        "Fotos in iCloud oder OneDrive bleiben in der Cloud. Nichts wird geladen, bis du G drückst.",
+        "Jede Datei wird geprüft: Duplikate, falsche Endungen und Daten, die nicht passen.",
+        "Zweimal dasselbe Foto? K behält dieses und schickt den Zwilling in den Papierkorb.",
+        "Verwackelt. Zu dunkel. Schon gesehen. Entf ist eine Taste pro Foto.",
+        "X korrigiert die Endung. T setzt das Dateidatum auf das Aufnahmedatum.",
+        "M verschiebt die guten in einen eigenen Ordner. C kopiert sie.",
+        "F2 benennt um. Ein Rechtsklick zeigt jede Aktion mit ihrer Taste.",
+        "Enter für Vollbild. Die Pfeiltasten blättern weiter, und jede Taste funktioniert.",
+        "L zeigt, wo das Foto entstand, und die Karte folgt dir zum nächsten.",
+        "Videos zeigen ein Bild aus dem Film. Enter spielt sie ab.",
+        "Eine Taste für jede Entscheidung.",
+        "Kostenlos und Open Source, unter der MIT-Lizenz.",
+        "Image Lightbox. Ansehen. Entscheiden. Weiter.",
+        "Kostenlos auf GitHub. Der Link steht in der Beschreibung.",
+    ],
+    'fr': [
+        "Image Lightbox.",
+        "Des milliers de photos. Un après-midi.",
+        "Regarder. Décider. Suivante.",
+        "Choisissez un dossier. Toutes ses photos apparaissent, sous-dossiers compris.",
+        "Quarante miniatures d'un coup d'œil, ou quatre en gros plan.",
+        "Cliquez sur une photo pour voir l'appareil, l'exposition, la date et le GPS.",
+        "Une étoile ajoute le dossier aux favoris. Contrôle D les affiche.",
+        "Les photos iCloud ou OneDrive restent dans le cloud. Rien n'est téléchargé avant la touche G.",
+        "Chaque fichier est vérifié : doublons, mauvaises extensions et dates incohérentes.",
+        "La même photo deux fois ? K garde celle-ci et envoie son double à la corbeille.",
+        "Floue. Trop sombre. Déjà vue. Suppr, une touche par photo.",
+        "X corrige l'extension. T règle la date du fichier sur la prise de vue.",
+        "M déplace les meilleures dans leur propre dossier. C les copie.",
+        "F2 renomme. Un clic droit montre chaque action et sa touche.",
+        "Entrée pour le plein écran. Les flèches font défiler, et chaque touche fonctionne.",
+        "L montre où la photo a été prise, et la carte vous suit à la suivante.",
+        "Les vidéos montrent une image du film. Entrée les lance.",
+        "Une touche pour chaque décision.",
+        "Gratuit et open source, sous licence MIT.",
+        "Image Lightbox. Regarder. Décider. Suivante.",
+        "Téléchargez-le gratuitement sur GitHub. Le lien est dans la description.",
+    ],
+}
+
+
+too_long = []
+
+
+def write_translation(lang, lines):
+    assert len(lines) == len(LANDSCAPE), lang
+    srt = []
+    for i, ((a, b, _), text) in enumerate(zip(LANDSCAPE, lines), 1):
+        start = 0.3 if a == 0 else t(a) + 0.3
+        room = t(b) - 0.25 - start
+        # About 15 characters a second is a normal speaking pace in all three languages.
+        if len(text) / 15 > room:
+            too_long.append(f"{lang} {i}: {len(text) / 15:.1f} s of {room:.1f} s: {text}")
+        end = min(t(b) - 0.25, start + len(text) / 13 + 0.8)
+        srt.append(f"{i}\n{stamp(start, True)} --> {stamp(end, True)}\n{text}\n")
+    open(os.path.join(out, f'narration-{lang}.srt'), 'w', encoding='utf-8').write('\n'.join(srt))
+
+
 write('narration', LANDSCAPE)
 write('narration-short', SHORT)
+for lang, lines in TRANSLATIONS.items():
+    write_translation(lang, lines)
+if too_long:
+    sys.exit('Too long for their scenes:\n' + '\n'.join(too_long))
 print('ok')

@@ -1,0 +1,83 @@
+1
+00:00:00,300 --> 00:00:02,254
+Image Lightbox.
+
+2
+00:00:04,038 --> 00:00:06,599
+Tausende Fotos. Ein Nachmittag.
+
+3
+00:00:07,149 --> 00:00:09,709
+Ansehen. Entscheiden. Weiter.
+
+4
+00:00:10,259 --> 00:00:15,931
+Wähle einen Ordner. Jedes Foto darin erscheint, auch aus Unterordnern.
+
+5
+00:00:16,481 --> 00:00:21,819
+Vierzig Vorschaubilder auf einen Blick, oder vier ganz nah.
+
+6
+00:00:22,703 --> 00:00:28,349
+Ein Klick auf ein Foto zeigt Kamera, Belichtung, Datum und GPS.
+
+7
+00:00:28,924 --> 00:00:34,493
+Ein Stern merkt sich den Ordner. Strg D zeigt deine Favoriten.
+
+8
+00:00:35,146 --> 00:00:42,373
+Fotos in iCloud oder OneDrive bleiben in der Cloud. Nichts wird geladen, bis du G drückst.
+
+9
+00:00:42,923 --> 00:00:49,954
+Jede Datei wird geprüft: Duplikate, falsche Endungen und Daten, die nicht passen.
+
+10
+00:00:50,700 --> 00:00:57,808
+Zweimal dasselbe Foto? K behält dieses und schickt den Zwilling in den Papierkorb.
+
+11
+00:00:58,477 --> 00:01:04,431
+Verwackelt. Zu dunkel. Schon gesehen. Entf ist eine Taste pro Foto.
+
+12
+00:01:06,254 --> 00:01:11,926
+X korrigiert die Endung. T setzt das Dateidatum auf das Aufnahmedatum.
+
+13
+00:01:12,476 --> 00:01:18,045
+M verschiebt die guten in einen eigenen Ordner. C kopiert sie.
+
+14
+00:01:18,698 --> 00:01:24,369
+F2 benennt um. Ein Rechtsklick zeigt jede Aktion mit ihrer Taste.
+
+15
+00:01:24,919 --> 00:01:31,950
+Enter für Vollbild. Die Pfeiltasten blättern weiter, und jede Taste funktioniert.
+
+16
+00:01:32,696 --> 00:01:38,727
+L zeigt, wo das Foto entstand, und die Karte folgt dir zum nächsten.
+
+17
+00:01:40,473 --> 00:01:44,590
+Videos zeigen ein Bild aus dem Film. Enter spielt sie ab.
+
+18
+00:01:45,140 --> 00:01:48,478
+Eine Taste für jede Entscheidung.
+
+19
+00:01:52,917 --> 00:01:57,033
+Kostenlos und Open Source, unter der MIT-Lizenz.
+
+20
+00:01:57,583 --> 00:02:01,699
+Image Lightbox. Ansehen. Entscheiden. Weiter.
+
+21
+00:02:02,249 --> 00:02:07,434
+Kostenlos auf GitHub. Der Link steht in der Beschreibung.
