@@ -33,6 +33,10 @@ public partial class MainWindow : Window
     private readonly DuplicateIndex _duplicates = new();
     private readonly HashSet<string> _gone = new(StringComparer.OrdinalIgnoreCase);
     private bool _checksDone;
+    private int _cloudOnly; // Files the checks left alone, as reading them would download them.
+
+    // Files being downloaded from the cloud, so that each is fetched once.
+    private readonly HashSet<string> _downloading = new(StringComparer.OrdinalIgnoreCase);
 
     private UniformGrid? _panel;
     private FullScreenWindow? _fullScreen;
@@ -60,7 +64,7 @@ public partial class MainWindow : Window
         ImagesOnlyBox.IsChecked = _settings.ImagesOnly;
         SourceBox.Text = _settings.SourceFolder ?? "";
         SizeBox.SelectedItem = SizeBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => TagOf(i) == _settings.ThumbnailSize) ?? SizeBox.Items[0];
-
+        UpdateFavoriteStar();
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -95,11 +99,13 @@ public partial class MainWindow : Window
         var scan = _scan = new CancellationTokenSource();
 
         _settings.SourceFolder = root;
+        UpdateFavoriteStar();
         _files.Clear();
         _checks.Clear();
         _duplicates.Clear();
         _gone.Clear();
         _checksDone = false;
+        _cloudOnly = 0;
         UpdateCheckSummary("");
         _page = 0;
         Select(-1);
@@ -153,6 +159,7 @@ public partial class MainWindow : Window
 
         var found = new System.Collections.Concurrent.ConcurrentQueue<FileCheck>();
         var done = 0;
+        var cloudOnly = 0;
         void Flush()
         {
             if (scan != _scan)
@@ -183,7 +190,10 @@ public partial class MainWindow : Window
                 {
                     try
                     {
-                        found.Enqueue(FileChecker.Check(path));
+                        if (CloudFile.IsCloudOnly(path))
+                            Interlocked.Increment(ref cloudOnly);
+                        else
+                            found.Enqueue(FileChecker.Check(path));
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
@@ -193,6 +203,7 @@ public partial class MainWindow : Window
                 }), scan.Token);
             timer.Stop();
             Flush();
+            _cloudOnly = cloudOnly;
 
             UpdateCheckSummary("Looking for duplicates...");
             var sizes = _checks.Values.Select(c => (c.Path, c.Length)).ToList();
@@ -286,7 +297,10 @@ public partial class MainWindow : Window
             parts.Add(extensions == 1 ? "1 wrong extension (E)" : $"{extensions:N0} wrong extensions (E)");
         if (dates > 0)
             parts.Add(dates == 1 ? "1 date differs (T)" : $"{dates:N0} dates differ (T)");
-        CheckText.Text = parts.Count == 0 ? "No duplicates or other problems" : string.Join("  ·  ", parts);
+        var text = parts.Count == 0 ? "No duplicates or other problems" : string.Join("  ·  ", parts);
+        if (_cloudOnly > 0)
+            text += $"  ·  {_cloudOnly:N0} in the cloud, not checked";
+        CheckText.Text = text;
     }
 
     private void OnSyncDate(object sender, RoutedEventArgs e)
@@ -577,7 +591,7 @@ public partial class MainWindow : Window
         for (var i = start; i < Math.Min(start + pageSize, _files.Count); i++)
         {
             var image = _loader.GetBest(_files[i], _decodeSize, out var failed);
-            var tile = new Tile(i, _files[i]) { Image = image, Failed = failed, IsSelected = i == _selected, HasLocation = i == _selected && _location is not null };
+            var tile = new Tile(i, _files[i], CloudFile.IsCloudOnly(_files[i])) { Image = image, Failed = failed, IsSelected = i == _selected, HasLocation = i == _selected && _location is not null };
             ApplyChecks(tile);
             _tiles.Add(tile);
         }
@@ -610,7 +624,7 @@ public partial class MainWindow : Window
         if (_fullScreen is { } fullScreen)
         {
             var requests = new[] { _selected, _selected + 1, _selected - 1, _selected + 2 }
-                .Where(i => i >= 0 && i < _files.Count && FileKinds.IsImage(_files[i]))
+                .Where(i => i >= 0 && i < _files.Count && FileKinds.HasPicture(_files[i]))
                 .Select(i => new ImageRequest(_files[i], fullScreen.DecodeSize));
             _loader.Request(requests);
             return;
@@ -620,7 +634,7 @@ public partial class MainWindow : Window
         var pages = new[] { _page, _page + 1, _page - 1, _page + 2 };
         _loader.Request(pages
             .SelectMany(page => Enumerable.Range(page * pageSize, pageSize))
-            .Where(i => i >= 0 && i < _files.Count && FileKinds.IsImage(_files[i]))
+            .Where(i => i >= 0 && i < _files.Count && FileKinds.HasPicture(_files[i]))
             .Select(i => new ImageRequest(_files[i], _decodeSize)));
     }
 
@@ -758,9 +772,20 @@ public partial class MainWindow : Window
             }
             return;
         }
+        if (FavoritesOverlay.Visibility == Visibility.Visible)
+        {
+            HandleFavoritesKey(e);
+            return;
+        }
         if (e.Key == Key.F1 && Keyboard.Modifiers == ModifierKeys.None)
         {
             OnAbout(this, e);
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.D && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            OpenFavorites();
             e.Handled = true;
             return;
         }
@@ -778,7 +803,7 @@ public partial class MainWindow : Window
 
         // Holding a key down must not run through a whole folder of files.
         if (key is Key.Delete or Key.M or Key.C or Key.L or Key.F2 or Key.Enter or Key.F11
-            or Key.K or Key.X or Key.T or Key.O or Key.E)
+            or Key.K or Key.X or Key.T or Key.O or Key.E or Key.G)
         {
             if (!isRepeat)
                 _ = RunKeyCommand(key);
@@ -826,6 +851,7 @@ public partial class MainWindow : Window
             case Key.T: OnSyncDate(this, new RoutedEventArgs()); break;
             case Key.O: OnOpenWithDefault(this, new RoutedEventArgs()); break;
             case Key.E: OnShowInExplorer(this, new RoutedEventArgs()); break;
+            case Key.G: DownloadSelected(); break;
             default: OpenFullScreen(); break;
         }
     }
@@ -1265,9 +1291,253 @@ public partial class MainWindow : Window
 
         var path = _files[_selected];
         var image = _loader.GetBest(path, fullScreen.DecodeSize, out var failed);
-        fullScreen.ShowImage(path, image, failed, $"{Path.GetFileName(path)}  ·  {_selected + 1:N0} of {_files.Count:N0}");
+        var cloudOnly = CloudFile.IsCloudOnly(path) && FileKinds.IsImage(path);
+        fullScreen.ShowImage(path, image, failed, $"{Path.GetFileName(path)}  ·  {_selected + 1:N0} of {_files.Count:N0}", cloudOnly);
         RequestImages();
+
+        // Looking at it full screen is asking for it, unlike paging past it in the grid.
+        if (cloudOnly)
+            _ = DownloadAsync(path);
     }
 
     private void SetStatus(string text) => StatusText.Text = text;
+
+    // ---- Files in the cloud ----
+
+    private void OnDownload(object sender, RoutedEventArgs e) => DownloadSelected();
+
+    private void DownloadSelected()
+    {
+        if (_selected < 0)
+            return;
+        var path = _files[_selected];
+        if (CloudFile.IsCloudOnly(path))
+            _ = DownloadAsync(path);
+        else
+            SetStatus($"{Path.GetFileName(path)} is already on this PC");
+    }
+
+    /// <summary>
+    /// Gets one file from iCloud, OneDrive or another cloud provider, then shows and checks it like
+    /// any other. Only ever on request: nothing else reads a file that is still in the cloud.
+    /// </summary>
+    private async Task DownloadAsync(string path)
+    {
+        if (!_downloading.Add(path))
+            return;
+        var name = Path.GetFileName(path);
+        var scan = _scan;
+        SetStatus($"Downloading {name}...");
+        try
+        {
+            var check = await Task.Run(() =>
+            {
+                CloudFile.Download(path);
+                try
+                {
+                    return FileChecker.Check(path);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    return null;
+                }
+            });
+            SetStatus($"Downloaded {name}");
+
+            _loader.Forget(path);
+            if (scan != _scan || !_files.Contains(path))
+                return; // Another folder is open now, or the file has left the list.
+
+            if (check is not null && !_gone.Contains(path))
+            {
+                _checks[path] = check;
+                if (_cloudOnly > 0)
+                    _cloudOnly--;
+            }
+            UpdateCheckSummary();
+            ShowPage();
+            if (_selected >= 0 && _files[_selected] == path)
+            {
+                _ = LoadExifAsync(_selected);
+                ShowInFullScreen();
+            }
+        }
+        catch (FileNotFoundException)
+        {
+            RemoveFromList(path);
+            SetStatus($"{name} is gone: something else moved or deleted it");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SetStatus($"Can't download {name}: {ex.Message}");
+        }
+        finally
+        {
+            _downloading.Remove(path);
+        }
+    }
+
+    // ---- Favorite folders ----
+
+    private static readonly Brush FavoriteYellow = Frozen(new SolidColorBrush(Color.FromRgb(0xF5, 0xC5, 0x18)));
+
+    private static Brush Frozen(Brush brush)
+    {
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>Outline star: the open folder can be added. Filled yellow star: it is a favorite.</summary>
+    private void UpdateFavoriteStar()
+    {
+        var folder = _settings.SourceFolder;
+        var isFavorite = Favorites.Contains(_settings.FavoriteFolders, folder);
+        FavoriteStar.IsEnabled = !string.IsNullOrWhiteSpace(folder);
+        FavoriteStar.Content = isFavorite ? "" : "";
+        FavoriteStar.Foreground = isFavorite ? FavoriteYellow : (Brush)FindResource("TextSecondary");
+        FavoriteStar.ToolTip = isFavorite
+            ? "The open folder is a favorite. Click to remove it from your favorites."
+            : "Add the open folder to your favorites";
+    }
+
+    private void OnToggleFavorite(object sender, RoutedEventArgs e)
+    {
+        if (_settings.SourceFolder is not { } folder)
+            return;
+        var added = Favorites.Toggle(_settings.FavoriteFolders, folder);
+        _settings.Save();
+        UpdateFavoriteStar();
+        SetStatus(added ? $"Added {Favorites.Name(folder)} to your favorites" : $"Removed {Favorites.Name(folder)} from your favorites");
+        ThumbHost.Focus();
+    }
+
+    private void OnFavorites(object sender, RoutedEventArgs e) => OpenFavorites();
+
+    private void OpenFavorites()
+    {
+        var open = _settings.SourceFolder;
+        LoadFavorites(selectPath: Favorites.Contains(_settings.FavoriteFolders, open) ? Favorites.Normalize(open!) : null);
+        MainLayer.IsEnabled = false;
+        FavoritesOverlay.Visibility = Visibility.Visible;
+        Dispatcher.BeginInvoke(FocusFavoriteRow, System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    private void CloseFavorites()
+    {
+        FavoritesOverlay.Visibility = Visibility.Collapsed;
+        MainLayer.IsEnabled = true;
+        ThumbHost.Focus();
+    }
+
+    /// <summary>Fills the list and selects <paramref name="selectPath"/>, or else the first folder that can be opened.</summary>
+    private void LoadFavorites(string? selectPath)
+    {
+        var favorites = Favorites.List(_settings.FavoriteFolders, Directory.Exists);
+        FavoritesList.ItemsSource = favorites;
+        FavoritesList.SelectedItem =
+            favorites.FirstOrDefault(f => string.Equals(f.Path, selectPath, StringComparison.OrdinalIgnoreCase))
+            ?? favorites.FirstOrDefault(f => f.IsAvailable)
+            ?? favorites.FirstOrDefault();
+        if (FavoritesList.SelectedItem is not null)
+            FavoritesList.ScrollIntoView(FavoritesList.SelectedItem);
+
+        var missing = favorites.Count(f => !f.IsAvailable);
+        FavoritesHint.Text = favorites.Count == 0
+            ? "No favorites yet. Open a folder and click the star after its path to add it here."
+            : (favorites.Count == 1 ? "1 folder" : $"{favorites.Count} folders")
+              + (missing > 0 ? $" ({missing} not available right now, shown dimmed)" : "");
+        UpdateFavoritesOpenButton();
+    }
+
+    private void FocusFavoriteRow()
+    {
+        if (FavoritesList.SelectedItem is not null
+            && FavoritesList.ItemContainerGenerator.ContainerFromItem(FavoritesList.SelectedItem) is ListBoxItem row)
+            row.Focus();
+        else
+            FavoritesList.Focus();
+    }
+
+    private void UpdateFavoritesOpenButton() =>
+        FavoritesOpenButton.IsEnabled = FavoritesList.SelectedItem is FavoriteFolder { IsAvailable: true };
+
+    private void OpenFavoriteSelection()
+    {
+        if (FavoritesList.SelectedItem is not FavoriteFolder favorite)
+            return;
+        // Again: a drive can have been unplugged while the card was open.
+        if (!Directory.Exists(favorite.Path))
+        {
+            LoadFavorites(favorite.Path);
+            return;
+        }
+        CloseFavorites();
+        SourceBox.Text = favorite.Path;
+        _ = ScanAsync();
+    }
+
+    private void RemoveFavorite(FavoriteFolder favorite)
+    {
+        var index = FavoritesList.Items.IndexOf(favorite);
+        Favorites.Remove(_settings.FavoriteFolders, favorite.Path);
+        _settings.Save();
+        UpdateFavoriteStar();
+        LoadFavorites(selectPath: null);
+        if (FavoritesList.Items.Count > 0)
+            FavoritesList.SelectedIndex = Math.Clamp(index, 0, FavoritesList.Items.Count - 1);
+        UpdateFavoritesOpenButton();
+        Dispatcher.BeginInvoke(FocusFavoriteRow, System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    private void OnFavoriteRemove(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is FavoriteFolder favorite)
+            RemoveFavorite(favorite);
+    }
+
+    private void OnFavoritesSelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateFavoritesOpenButton();
+
+    private void OnFavoritesOpen(object sender, RoutedEventArgs e) => OpenFavoriteSelection();
+
+    private void OnFavoritesClose(object sender, RoutedEventArgs e) => CloseFavorites();
+
+    private void OnFavoritesOverlayClick(object sender, MouseButtonEventArgs e) => CloseFavorites();
+
+    // Double-clicking a row opens it. The remove button, scrollbar and empty space don't.
+    private void OnFavoritesDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source
+            && ItemsControl.ContainerFromElement(FavoritesList, source) is ListBoxItem
+            && FindAncestor<Button>(source) is null)
+            OpenFavoriteSelection();
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? element) where T : DependencyObject
+    {
+        while (element is not null and not T)
+            element = element is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(element)
+                : LogicalTreeHelper.GetParent(element);
+        return element as T;
+    }
+
+    private void HandleFavoritesKey(KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Escape:
+            case Key.D when Keyboard.Modifiers == ModifierKeys.Control:
+                CloseFavorites();
+                break;
+            case Key.Enter when FavoritesList.IsKeyboardFocusWithin:
+                OpenFavoriteSelection();
+                break;
+            case Key.Delete when FavoritesList.SelectedItem is FavoriteFolder favorite:
+                RemoveFavorite(favorite);
+                break;
+            default:
+                return; // Arrows, Tab and Enter on a focused button work as usual.
+        }
+        e.Handled = true;
+    }
 }

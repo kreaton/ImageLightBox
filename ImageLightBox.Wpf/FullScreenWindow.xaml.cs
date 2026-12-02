@@ -28,15 +28,16 @@ public partial class FullScreenWindow : Window
             * VisualTreeHelper.GetDpi(owner).DpiScaleX);
     }
 
-    internal void ShowImage(string path, BitmapSource? image, bool failed, string caption)
+    /// <param name="cloudOnly">Still in the cloud: the main window is downloading it, and shows it when it's here.</param>
+    internal void ShowImage(string path, BitmapSource? image, bool failed, string caption, bool cloudOnly)
     {
         ImagePath = path;
         CaptionText.Text = caption;
-        IconGlyph.Text = FileIcon.Glyph(path);
-        IconLabel.Text = FileIcon.Label(path);
+        IconGlyph.Text = FileIcon.Glyph(path, cloudOnly);
+        IconLabel.Text = cloudOnly ? "Downloading from the cloud..." : FileIcon.Label(path);
         IconName.Text = Path.GetFileName(path);
         IconHint.Text = FileIcon.IsVideo(path) ? "Press Enter or double-click to play" : "";
-        SetImage(image, failed || !FileKinds.IsImage(path));
+        SetImage(image, failed || cloudOnly || !FileKinds.HasPicture(path));
     }
 
     internal void SetImage(BitmapSource? image, bool failed)

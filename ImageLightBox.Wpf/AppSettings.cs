@@ -17,11 +17,16 @@ internal sealed class AppSettings
     public bool ConfirmMove { get; set; } = true;
     public bool ImagesOnly { get; set; } = true;
 
+    /// <summary>Favorite source folders, in the order they were added.</summary>
+    public List<string> FavoriteFolders { get; set; } = [];
+
     public static AppSettings Load()
     {
         try
         {
-            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new();
+            var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new();
+            settings.FavoriteFolders ??= [];
+            return settings;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
