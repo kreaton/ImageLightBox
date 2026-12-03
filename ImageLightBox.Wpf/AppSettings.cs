@@ -16,6 +16,7 @@ internal sealed class AppSettings
     public bool ConfirmDelete { get; set; } = true;
     public bool ConfirmMove { get; set; } = true;
     public bool ImagesOnly { get; set; } = true;
+    public GroupBy GroupBy { get; set; }
 
     /// <summary>Favorite source folders, in the order they were added.</summary>
     public List<string> FavoriteFolders { get; set; } = [];

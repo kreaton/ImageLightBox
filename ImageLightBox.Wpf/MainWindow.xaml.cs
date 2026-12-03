@@ -25,8 +25,18 @@ public partial class MainWindow : Window
     private readonly UpdateManager _updateManager = new(new GithubSource(RepoUrl, accessToken: null, prerelease: false));
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly ThumbnailLoader _loader;
+    // The files in the order they're shown. The grid's cells are the slots: these files, with a
+    // header before each group when grouping. Pages count slots, selection counts files.
     private readonly List<string> _files = [];
-    private readonly ObservableCollection<Tile> _tiles = [];
+    private readonly ObservableCollection<object> _tiles = [];
+    private readonly Dictionary<string, int> _scanIndex = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTime> _modified = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, DateTime> _orderDates = new(StringComparer.OrdinalIgnoreCase);
+    private List<FileGroup> _groups = [];
+    private List<int> _slots = [];
+    private int[] _slotOf = [];
+    private bool _slotsDirty = true;
+    private GroupBy _groupBy;
 
     // What the background checks found, and the files that left the list while they ran.
     private readonly Dictionary<string, FileCheck> _checks = new(StringComparer.OrdinalIgnoreCase);
@@ -64,6 +74,7 @@ public partial class MainWindow : Window
         ImagesOnlyBox.IsChecked = _settings.ImagesOnly;
         SourceBox.Text = _settings.SourceFolder ?? "";
         SizeBox.SelectedItem = SizeBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => TagOf(i) == _settings.ThumbnailSize) ?? SizeBox.Items[0];
+        GroupBox.SelectedItem = GroupBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == _settings.GroupBy.ToString()) ?? GroupBox.Items[0];
         UpdateFavoriteStar();
     }
 
@@ -101,6 +112,10 @@ public partial class MainWindow : Window
         _settings.SourceFolder = root;
         UpdateFavoriteStar();
         _files.Clear();
+        _scanIndex.Clear();
+        _modified.Clear();
+        _orderDates.Clear();
+        _slotsDirty = true;
         _checks.Clear();
         _duplicates.Clear();
         _gone.Clear();
@@ -119,13 +134,13 @@ public partial class MainWindow : Window
         {
             await Task.Run(() =>
             {
-                var batch = new List<string>();
+                var batch = new List<(string, DateTime)>();
                 var sinceFlush = Stopwatch.StartNew();
                 foreach (var file in FileScanner.Enumerate(root, scan.Token))
                 {
                     if (imagesOnly && !FileKinds.IsImage(file))
                         continue;
-                    batch.Add(file);
+                    batch.Add((file, ModifiedOf(file)));
                     if (batch.Count >= 500 || sinceFlush.ElapsedMilliseconds >= 100)
                     {
                         AddBatch(batch, scan, noun);
@@ -143,6 +158,141 @@ public partial class MainWindow : Window
         SetStatus(_files.Count == 0 ? $"No {noun} in {root}" : $"Found {_files.Count:N0} {noun} in {root}");
         RequestImages();
         await CheckFilesAsync(scan);
+    }
+
+    /// <summary>Metadata only, which never downloads a file that is in the cloud.</summary>
+    private static DateTime ModifiedOf(string path)
+    {
+        try
+        {
+            return File.GetLastWriteTime(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return DateTime.MinValue;
+        }
+    }
+
+    // ---- Grouping: none, by folder, by year and month ----
+
+    private void OnGroupSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (GroupBox.SelectedItem is not ComboBoxItem { Tag: string tag } || !Enum.TryParse<GroupBy>(tag, out var by))
+            return;
+        _settings.GroupBy = by;
+        if (by == _groupBy)
+            return;
+
+        _groupBy = by;
+        Reorder();
+        _page = _selected >= 0 ? PageOfFile(_selected) : 0;
+        ShowPage();
+        if (IsLoaded)
+            ThumbHost.Focus();
+    }
+
+    /// <summary>
+    /// The date a file is grouped by: when it was taken if the checks have read that, or else
+    /// when it was last modified.
+    /// </summary>
+    private DateTime DateOf(string path) =>
+        _checks.TryGetValue(path, out var check) && check.Taken is { } taken ? taken.LocalDateTime
+        : _modified.TryGetValue(path, out var modified) ? modified
+        : DateTime.MinValue;
+
+    /// <summary>
+    /// Puts the files in the grouping's order, keeping the selected one selected. The dates are
+    /// kept as they were sorted by, so that a date read later can't split a month in two.
+    /// </summary>
+    private void Reorder()
+    {
+        var keep = _selected >= 0 ? _files[_selected] : null;
+        var ordered = _groupBy == GroupBy.Month
+            ? Grouping.Order(_files, GroupBy.Month, DateOf)
+            : [.. _files.OrderBy(f => _scanIndex.GetValueOrDefault(f, int.MaxValue))];
+        _orderDates = _groupBy == GroupBy.Month
+            ? ordered.ToDictionary(f => f, DateOf, StringComparer.OrdinalIgnoreCase)
+            : new(StringComparer.OrdinalIgnoreCase);
+
+        _files.Clear();
+        _files.AddRange(ordered);
+        _selected = keep is null ? -1 : _files.IndexOf(keep);
+        _slotsDirty = true;
+    }
+
+    private DateTime GroupDateOf(string path) => _orderDates.TryGetValue(path, out var date) ? date : DateOf(path);
+
+    private List<int> Slots
+    {
+        get
+        {
+            if (_slotsDirty)
+            {
+                _groups = Grouping.Groups(_files, _groupBy, GroupDateOf, _settings.SourceFolder ?? "");
+                _slots = Grouping.Slots(_groups, _files.Count);
+                _slotOf = new int[_files.Count];
+                for (var s = 0; s < _slots.Count; s++)
+                    if (_slots[s] >= 0)
+                        _slotOf[_slots[s]] = s;
+                _slotsDirty = false;
+            }
+            return _slots;
+        }
+    }
+
+    private int SlotOf(int file)
+    {
+        _ = Slots; // Brings the map up to date.
+        return _slotOf[file];
+    }
+
+    private int PageOfFile(int file) => GridLayout.PageOf(SlotOf(file), _grid.Count);
+
+    private int PageCount => GridLayout.PageCount(Slots.Count, _grid.Count);
+
+    /// <summary>The files on a page, leaving out the group headers. In order, and next to each other.</summary>
+    private IEnumerable<int> FilesOnPage(int page)
+    {
+        var slots = Slots;
+        var start = page * _grid.Count;
+        for (var s = Math.Max(start, 0); s < Math.Min(start + _grid.Count, slots.Count); s++)
+            if (slots[s] >= 0)
+                yield return slots[s];
+    }
+
+    /// <summary>A rename keeps everything the list knows about the file.</summary>
+    private void RenameInLists(string from, string to)
+    {
+        if (_files.IndexOf(from) is var at && at >= 0)
+            _files[at] = to;
+        if (_scanIndex.Remove(from, out var index))
+            _scanIndex[to] = index;
+        if (_modified.Remove(from, out var modified))
+            _modified[to] = modified;
+        if (_orderDates.Remove(from, out var date))
+            _orderDates[to] = date;
+        _slotsDirty = true;
+    }
+
+    // ---- Copy link ----
+
+    private void OnCopyLink(object sender, RoutedEventArgs e) => CopyLink();
+
+    /// <summary>The full path, which pastes as a link in mail, chat and documents, and into any Open box.</summary>
+    private void CopyLink()
+    {
+        if (_selected < 0)
+            return;
+        var path = _files[_selected];
+        try
+        {
+            Clipboard.SetText(path);
+            SetStatus($"Copied the link to {Path.GetFileName(path)}");
+        }
+        catch (System.Runtime.InteropServices.ExternalException ex)
+        {
+            SetStatus($"Can't copy the link: {ex.Message}"); // Another program has the clipboard open.
+        }
     }
 
     // ---- Checks: duplicates, wrong extensions, file dates ----
@@ -214,6 +364,14 @@ public partial class MainWindow : Window
             foreach (var group in groups)
                 _duplicates.Add(group.Where(p => !_gone.Contains(p)));
             _checksDone = true;
+
+            // Now that the dates taken are known, by month goes by those.
+            if (_groupBy == GroupBy.Month)
+            {
+                Reorder();
+                _page = _selected >= 0 ? PageOfFile(_selected) : _page;
+                ShowPage();
+            }
             RefreshTileChecks();
             UpdateCheckSummary();
             if (_selected >= 0 && _duplicates.IsDuplicate(_files[_selected]))
@@ -231,7 +389,7 @@ public partial class MainWindow : Window
 
     private void RefreshTileChecks()
     {
-        foreach (var tile in _tiles)
+        foreach (var tile in _tiles.OfType<Tile>())
             ApplyChecks(tile);
     }
 
@@ -363,8 +521,7 @@ public partial class MainWindow : Window
             // Renamed in place, so every file keeps its position and the selection stays put.
             foreach (var (from, to) in renamed)
             {
-                if (_files.IndexOf(from) is var at && at >= 0)
-                    _files[at] = to;
+                RenameInLists(from, to);
                 _loader.Forget(from);
                 if (_checks.Remove(from, out var check))
                     _checks[to] = check with { Path = to };
@@ -495,7 +652,7 @@ public partial class MainWindow : Window
             // The kept file has moved up if copies before it went.
             _selected = _files.IndexOf(keep);
             if (_selected >= 0)
-                _page = GridLayout.PageOf(_selected, _grid.Count);
+                _page = PageOfFile(_selected);
             ShowPage();
             Select(_selected);
 
@@ -516,7 +673,7 @@ public partial class MainWindow : Window
             _ = RenameToAsync(_selected, name);
     }
 
-    private void AddBatch(List<string> batch, CancellationTokenSource scan, string noun)
+    private void AddBatch(List<(string Path, DateTime Modified)> batch, CancellationTokenSource scan, string noun)
     {
         var files = batch.ToArray();
         batch.Clear();
@@ -525,8 +682,21 @@ public partial class MainWindow : Window
             if (scan != _scan)
                 return;
 
-            _files.AddRange(files);
-            if (_tiles.Count < _grid.Count)
+            foreach (var (path, modified) in files)
+            {
+                _scanIndex[path] = _scanIndex.Count;
+                _modified[path] = modified;
+                _files.Add(path);
+            }
+            _slotsDirty = true;
+
+            // By month the newest come first, so the first page changes while the scan runs.
+            if (_groupBy == GroupBy.Month)
+            {
+                Reorder();
+                ShowPage();
+            }
+            else if (_tiles.Count < _grid.Count)
                 ShowPage();
             else
                 UpdatePager();
@@ -569,7 +739,7 @@ public partial class MainWindow : Window
         if (grid == _grid && decodeSize == _decodeSize)
             return;
 
-        var anchor = _selected >= 0 ? _selected : _page * _grid.Count;
+        var anchor = _selected >= 0 ? SlotOf(_selected) : _page * _grid.Count;
         _grid = grid;
         _decodeSize = decodeSize;
         _page = GridLayout.PageOf(anchor, grid.Count);
@@ -584,12 +754,22 @@ public partial class MainWindow : Window
     private void ShowPage()
     {
         var pageSize = _grid.Count;
-        _page = Math.Clamp(_page, 0, GridLayout.PageCount(_files.Count, pageSize) - 1);
+        var slots = Slots;
+        _page = Math.Clamp(_page, 0, PageCount - 1);
 
         _tiles.Clear();
         var start = _page * pageSize;
-        for (var i = start; i < Math.Min(start + pageSize, _files.Count); i++)
+        for (var s = start; s < Math.Min(start + pageSize, slots.Count); s++)
         {
+            if (slots[s] < 0)
+            {
+                var group = _groups[~slots[s]];
+                var folder = _groupBy == GroupBy.Folder ? Path.GetDirectoryName(_files[group.Start]) : null;
+                _tiles.Add(new GroupHeader(group.Title, group.Count, _groupBy, folder));
+                continue;
+            }
+
+            var i = slots[s];
             var image = _loader.GetBest(_files[i], _decodeSize, out var failed);
             var tile = new Tile(i, _files[i], CloudFile.IsCloudOnly(_files[i])) { Image = image, Failed = failed, IsSelected = i == _selected, HasLocation = i == _selected && _location is not null };
             ApplyChecks(tile);
@@ -602,14 +782,11 @@ public partial class MainWindow : Window
 
     private void UpdatePager()
     {
-        var pageSize = _grid.Count;
-        var pages = GridLayout.PageCount(_files.Count, pageSize);
-        var first = _page * pageSize + 1;
-        var last = Math.Min(first + pageSize - 1, _files.Count);
+        var pages = PageCount;
+        var onPage = FilesOnPage(_page).ToList();
+        var range = onPage.Count == 0 ? "" : $"{onPage[0] + 1:N0}–{onPage[^1] + 1:N0} of {_files.Count:N0}  ·  ";
 
-        PageText.Text = _files.Count == 0
-            ? ""
-            : $"{first:N0}–{last:N0} of {_files.Count:N0}  ·  Page {_page + 1:N0} of {pages:N0}";
+        PageText.Text = _files.Count == 0 ? "" : $"{range}Page {_page + 1:N0} of {pages:N0}";
         PageUpButton.IsEnabled = _page > 0;
         PageDownButton.IsEnabled = _page < pages - 1;
 
@@ -630,11 +807,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        var pageSize = _grid.Count;
         var pages = new[] { _page, _page + 1, _page - 1, _page + 2 };
         _loader.Request(pages
-            .SelectMany(page => Enumerable.Range(page * pageSize, pageSize))
-            .Where(i => i >= 0 && i < _files.Count && FileKinds.HasPicture(_files[i]))
+            .SelectMany(FilesOnPage)
+            .Where(i => FileKinds.HasPicture(_files[i]))
             .Select(i => new ImageRequest(_files[i], _decodeSize)));
     }
 
@@ -644,7 +820,7 @@ public partial class MainWindow : Window
             && (request.Size == fullScreen.DecodeSize || !fullScreen.HasImage))
             fullScreen.SetImage(image, failed: image is null);
 
-        foreach (var tile in _tiles)
+        foreach (var tile in _tiles.OfType<Tile>())
         {
             if (tile.Path != request.Path)
                 continue;
@@ -662,7 +838,7 @@ public partial class MainWindow : Window
     /// <summary>Paging away deselects, so that a key never acts on a file that isn't on screen.</summary>
     private void GoToPage(int page)
     {
-        page = Math.Clamp(page, 0, GridLayout.PageCount(_files.Count, _grid.Count) - 1);
+        page = Math.Clamp(page, 0, PageCount - 1);
         if (page == _page)
             return;
         _page = page;
@@ -674,14 +850,14 @@ public partial class MainWindow : Window
     {
         _selected = index;
 
-        if (index >= 0 && GridLayout.PageOf(index, _grid.Count) != _page)
+        if (index >= 0 && PageOfFile(index) != _page)
         {
-            _page = GridLayout.PageOf(index, _grid.Count);
+            _page = PageOfFile(index);
             ShowPage();
         }
         else
         {
-            foreach (var tile in _tiles)
+            foreach (var tile in _tiles.OfType<Tile>())
                 tile.IsSelected = tile.Index == index;
         }
 
@@ -723,7 +899,7 @@ public partial class MainWindow : Window
     private void SetLocation(MapLocation? location)
     {
         _location = location;
-        foreach (var tile in _tiles)
+        foreach (var tile in _tiles.OfType<Tile>())
             tile.HasLocation = tile.Index == _selected && location is not null;
     }
 
@@ -789,6 +965,13 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.System && e.SystemKey == Key.Up && Keyboard.Modifiers == ModifierKeys.Alt)
+        {
+            if (!e.IsRepeat)
+                GoUpOneLevel();
+            e.Handled = true;
+            return;
+        }
 
         // Typing in the source box or choosing a size keeps its keys.
         if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem)
@@ -798,6 +981,12 @@ public partial class MainWindow : Window
 
     private bool HandleKey(Key key, bool isRepeat)
     {
+        if (key == Key.C && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            if (!isRepeat)
+                CopyLink();
+            return true;
+        }
         if (Keyboard.Modifiers != ModifierKeys.None)
             return false;
 
@@ -860,9 +1049,22 @@ public partial class MainWindow : Window
     {
         if (_files.Count == 0)
             return;
-        Select(_selected < 0
-            ? _page * _grid.Count
-            : Math.Clamp(_selected + delta, 0, _files.Count - 1));
+        if (_selected < 0)
+        {
+            if (FilesOnPage(_page).Select(i => (int?)i).FirstOrDefault() is { } first)
+                Select(first);
+            return;
+        }
+
+        // Steps go by cells, so up and down keep the column past a group header. A header
+        // can't be selected: the step goes on past it, or stays put at the very start.
+        var slots = Slots;
+        var direction = delta < 0 ? -1 : 1;
+        var target = Math.Clamp(SlotOf(_selected) + delta, 0, slots.Count - 1);
+        while (target >= 0 && target < slots.Count && slots[target] < 0)
+            target += direction;
+        if (target >= 0 && target < slots.Count)
+            Select(slots[target]);
     }
 
     private void SelectIfAny(int index)
@@ -879,6 +1081,49 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.Enter)
             _ = ScanAsync();
+    }
+
+    private void OpenFolder(string folder)
+    {
+        SourceBox.Text = folder;
+        _ = ScanAsync();
+    }
+
+    // The folder above the one in the source box, or null at the top of a drive.
+    private string? ParentFolder()
+    {
+        var path = SourceBox.Text.Trim().Trim('"');
+        if (path.Length == 0)
+            return null;
+        try
+        {
+            return Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
+
+    private void OnSourceTextChanged(object sender, TextChangedEventArgs e) =>
+        UpButton.IsEnabled = ParentFolder() is { } parent && Directory.Exists(parent);
+
+    private void OnUpOneLevel(object sender, RoutedEventArgs e) => GoUpOneLevel();
+
+    private void GoUpOneLevel()
+    {
+        if (ParentFolder() is { } parent && Directory.Exists(parent))
+            OpenFolder(parent);
+    }
+
+    // A folder's group header opens that folder.
+    private void OnHeaderClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: GroupHeader { Folder: { } folder } } && Directory.Exists(folder))
+        {
+            e.Handled = true;
+            OpenFolder(folder);
+        }
     }
 
     private void OnBrowse(object sender, RoutedEventArgs e)
@@ -1037,8 +1282,7 @@ public partial class MainWindow : Window
         try
         {
             var renamed = await Task.Run(() => FileActions.Rename(path, newName));
-            if (_files.IndexOf(path) is var at && at >= 0)
-                _files[at] = renamed;
+            RenameInLists(path, renamed);
             _loader.Forget(path);
             if (_checks.Remove(path, out var check))
                 _checks[renamed] = check with { Path = renamed };
@@ -1119,7 +1363,7 @@ public partial class MainWindow : Window
         var next = _files.Count == 0 ? -1 : Math.Min(index, _files.Count - 1);
         _selected = next;
         if (next >= 0)
-            _page = GridLayout.PageOf(next, _grid.Count);
+            _page = PageOfFile(next);
         ShowPage();
 
         if (next < 0)
@@ -1133,6 +1377,10 @@ public partial class MainWindow : Window
         var index = _files.IndexOf(path);
         if (index >= 0)
             _files.RemoveAt(index);
+        _slotsDirty = true;
+        _scanIndex.Remove(path);
+        _modified.Remove(path);
+        _orderDates.Remove(path);
         _loader.Forget(path);
         _checks.Remove(path);
         _duplicates.Remove(path);
@@ -1223,6 +1471,20 @@ public partial class MainWindow : Window
 
     // A click on the card itself must not reach the overlay behind it.
     private void OnAboutCardClick(object sender, MouseButtonEventArgs e) => e.Handled = true;
+
+    private const string BuyMeACoffeeUrl = "https://www.buymeacoffee.com/phejndorf";
+
+    private void OnBuyMeACoffee(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            FileActions.OpenWithDefaultApp(BuyMeACoffeeUrl);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            SetStatus($"Can't open {BuyMeACoffeeUrl}: {ex.Message}");
+        }
+    }
 
     private void OnCreditLink(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
     {
