@@ -37,6 +37,30 @@ internal static class FileIcon
     }
 }
 
+/// <summary>
+/// Where a folder or month starts on the page. It takes one cell of the grid, and can't be selected.
+/// A folder's header carries the folder, and a click opens it as the source.
+/// </summary>
+internal sealed class GroupHeader(string title, int count, GroupBy by, string? folder = null)
+{
+    public string Title { get; } = title;
+    public string? Folder { get; } = folder;
+    public bool CanOpen => Folder is not null;
+    public string ToolTip => Folder is null ? Title : $"Open {Folder}";
+    public string Detail { get; } = count == 1 ? "1 file" : $"{count:N0} files";
+    public string Glyph { get; } = by == GroupBy.Folder ? "" : "";
+}
+
+/// <summary>Picks the template for a cell: a file, or a group header.</summary>
+internal sealed class TileTemplateSelector : System.Windows.Controls.DataTemplateSelector
+{
+    public System.Windows.DataTemplate? File { get; set; }
+    public System.Windows.DataTemplate? Header { get; set; }
+
+    public override System.Windows.DataTemplate? SelectTemplate(object item, System.Windows.DependencyObject container) =>
+        item is GroupHeader ? Header : File;
+}
+
 /// <summary>One file on the current page.</summary>
 internal sealed class Tile(int index, string path, bool isCloudOnly) : INotifyPropertyChanged
 {

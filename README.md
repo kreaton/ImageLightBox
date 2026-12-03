@@ -27,11 +27,11 @@ The app checks for a newer version each time it starts, downloads it in the back
 
 ## Using it
 
-Enter a source folder and press Enter. Files show up while the scan runs, sorted like Explorer, one folder at a time with subfolders after it.
+Enter a source folder and press Enter, or click **Open**, which does the same and also rescans the folder that's open. The ↑ button after **Browse** (or Alt+Up) opens the folder one level up. Files show up while the scan runs, sorted like Explorer, one folder at a time with subfolders after it.
 
 JPEG, HEIC, PNG, GIF, BMP, TIFF and WebP files show as pictures. Videos such as `.mp4` and `.mov` show a frame from the video, with a ▷ badge, in every format Windows itself can play (HEVC needs Microsoft's HEVC Video Extensions). Anything else gets an icon with its type and file name, and can be deleted, moved or copied just the same.
 
-Left-click selects a file and shows its EXIF on the left, or for a movie its duration, size and camera details. Right-click a file for everything you can do with it: delete, move, copy, rename, full screen, map, and the fixes below. Each has a key too. After a delete or move the next file moves into its place and is selected, ready for the next decision.
+Left-click selects a file and shows its EXIF on the left, or for a movie its duration, size and camera details. Right-click a file for everything you can do with it: delete, move, copy, copy link, rename, full screen, map, and the fixes below. Each has a key too. After a delete or move the next file moves into its place and is selected, ready for the next decision.
 
 | Key | Action |
 | --- | --- |
@@ -41,6 +41,7 @@ Left-click selects a file and shows its EXIF on the left, or for a movie its dur
 | Delete | Delete |
 | M | Move to a folder |
 | C | Copy to a folder |
+| Ctrl+C | Copy link: the file's full path |
 | F2 | Rename |
 | Enter or double-click | Full screen, or play a video |
 | L | Show the location on a map |
@@ -51,10 +52,21 @@ Left-click selects a file and shows its EXIF on the left, or for a movie its dur
 | E | Show in File Explorer |
 | G | Download from the cloud |
 | Ctrl+D | Favorite folders |
+| Alt+Up | Up one level |
 | Esc | Deselect, or leave full screen |
 | F1 | About ImageLightBox |
 
 In full screen, the arrow keys step through files, and the letter keys, Delete and F2 work the same.
+
+## Grouping
+
+**Group** at the top picks how the files are laid out:
+
+- **None**: one long run, in the order of the scan.
+- **Folder**: each folder starts with a tile showing its path under the source folder and how many files it has. Click the tile to open that folder as the source.
+- **Year and month**: newest month first, and the newest files first within a month. A file goes by the date it was taken when the checks have read it, and otherwise by its modified date, so files still in the cloud are never opened to find out. The order settles once the checks are done.
+
+The header tile takes the place of one thumbnail, and the arrow keys step past it. The choice is remembered.
 
 ## Favorite folders
 
@@ -123,7 +135,7 @@ Made by Per Hejndorf, with Claude (Anthropic). The same credits are on the About
 
 | Project | Description |
 | --- | --- |
-| `ImageLightBox.Core` | Scanning, file actions, grid maths, EXIF, favorites and cloud placeholders, with no UI |
+| `ImageLightBox.Core` | Scanning, file actions, grid maths, grouping, EXIF, favorites and cloud placeholders, with no UI |
 | `ImageLightBox.Wpf` | The app, built with WPF's Fluent theme in dark and styled like [Audiofile Player](https://github.com/kreaton/AudiofilePlayer) |
 | `ImageLightBox.Tests` | xUnit tests of the core |
 
