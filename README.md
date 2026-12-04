@@ -39,8 +39,8 @@ Left-click selects a file and shows its EXIF on the left, or for a movie its dur
 | Home, End | First, last page |
 | Arrow keys | Move the selection, across pages too |
 | Delete | Delete |
-| M | Move to a folder |
-| C | Copy to a folder |
+| M | Move to a folder, under the same or a new name |
+| C | Copy to a folder, under the same or a new name |
 | Ctrl+C | Copy link: the file's full path |
 | Ctrl+Shift+C | Copy image: the picture itself, to paste into Paint, Photoshop or Word, or as a copy of the file in File Explorer |
 | F2 | Rename |
@@ -115,7 +115,8 @@ Enter, double-click, and the menu item that says Play for a video all open it in
 
 - **Thumbnail size.** Standard always fits four images, following the window size. The fixed sizes fit as many as the window has room for.
 - **Delete goes to the Recycle Bin**, also with confirmation turned off. Folders without a Recycle Bin, such as most network shares, delete for good.
-- **Nothing gets overwritten.** The scan is recursive, so names often clash when moving into one folder: the later one becomes `name (1).jpg`.
+- **Move and copy suggest the file's own name.** Pick a folder and press Enter to keep it, or type a new one. A name typed without an extension keeps the file's own, and a new name in the file's own folder renames it.
+- **Nothing gets overwritten.** The scan is recursive, so names often clash when moving into one folder: the later one becomes `name (1).jpg`. The same goes for a name you type that is already taken.
 - **Holding a key down doesn't repeat** delete, move or copy, so a stuck key can't run through a folder.
 - **HEIC needs nothing from the Microsoft Store.** Magick.NET decodes it, at the price of about 25 MB of native code. A HEIC decodes in full even for a thumbnail, so these are slower than JPEGs, which WIC scales while decoding.
 - **Paging is instant once decoded.** Up to 1 GB of images stays in memory, and the pages around the current one load ahead of time.

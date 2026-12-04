@@ -1296,19 +1296,26 @@ public partial class MainWindow : Window
         if (_selected < 0 || _acting)
             return;
 
-        var path = _files[_selected];
+        var index = _selected;
+        var path = _files[index];
         var name = Path.GetFileName(path);
-        if (PickFolder($"Move {name} to") is not { } folder)
+        if (PickTarget(path, $"Move {name} to") is not var (folder, newName))
             return;
         if (FileActions.IsInFolder(path, folder))
         {
-            SetStatus($"{name} already is in {folder}");
+            // A new name in its own folder is a rename, and the file stays in the list.
+            if (string.Equals(newName, name, StringComparison.OrdinalIgnoreCase))
+                SetStatus($"{name} already is in {folder}");
+            else if (FileActions.NameProblem(path, newName) is { } problem)
+                SetStatus(problem);
+            else
+                await RenameToAsync(index, newName);
             return;
         }
-        if (_settings.ConfirmMove && !Confirm($"Move \"{name}\" to {folder}?", "Move file"))
+        if (_settings.ConfirmMove && !Confirm($"Move \"{name}\" to {Path.Combine(folder, newName)}?", "Move file"))
             return;
 
-        await ActAsync(path, () => $"Moved {name} to {FileActions.Move(path, folder)}", removesFile: true);
+        await ActAsync(path, () => $"Moved {name} to {FileActions.Move(path, folder, newName)}", removesFile: true);
     }
 
     private async Task CopyAsync()
@@ -1318,10 +1325,10 @@ public partial class MainWindow : Window
 
         var path = _files[_selected];
         var name = Path.GetFileName(path);
-        if (PickFolder($"Copy {name} to") is not { } folder)
+        if (PickTarget(path, $"Copy {name} to") is not var (folder, newName))
             return;
 
-        await ActAsync(path, () => $"Copied {name} to {FileActions.Copy(path, folder)}", removesFile: false);
+        await ActAsync(path, () => $"Copied {name} to {FileActions.Copy(path, folder, newName)}", removesFile: false);
     }
 
     /// <summary>Renames in place: the file keeps its position in the list and stays selected.</summary>
@@ -1379,17 +1386,32 @@ public partial class MainWindow : Window
     private bool Confirm(string message, string title) =>
         MessageBox.Show(ActiveOwner, message, title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes;
 
-    private string? PickFolder(string title)
+    /// <summary>
+    /// Where to move or copy a file to, with its name filled in so that it can be changed on the way.
+    /// A name that is taken isn't overwritten: the file becomes "name (1).jpg", as always.
+    /// </summary>
+    private (string Folder, string FileName)? PickTarget(string path, string title)
     {
-        var dialog = new OpenFolderDialog { Title = title };
+        var extension = Path.GetExtension(path);
+        var dialog = new SaveFileDialog
+        {
+            Title = title,
+            FileName = Path.GetFileName(path),
+            // A name typed without an extension keeps the file's own.
+            DefaultExt = extension,
+            AddExtension = extension.Length > 0,
+            Filter = "All files (*.*)|*.*",
+            OverwritePrompt = false,
+        };
         var initial = _settings.LastTargetFolder ?? _settings.SourceFolder;
         if (Directory.Exists(initial))
             dialog.InitialDirectory = initial;
         if (dialog.ShowDialog(ActiveOwner) != true)
             return null;
 
-        _settings.LastTargetFolder = dialog.FolderName;
-        return dialog.FolderName;
+        var folder = Path.GetDirectoryName(dialog.FileName)!;
+        _settings.LastTargetFolder = folder;
+        return (folder, Path.GetFileName(dialog.FileName));
     }
 
     private async Task ActAsync(string path, Func<string> action, bool removesFile)
