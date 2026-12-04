@@ -123,6 +123,21 @@ public sealed class FileActionsTests : IDisposable
     }
 
     [Fact]
+    public void Copy_and_move_take_a_new_name_and_never_overwrite_it()
+    {
+        var source = _temp.Add(@"a\photo.jpg", [1]);
+        var target = Path.GetDirectoryName(_temp.Add(@"target\beach.jpg", [2]))!;
+
+        var copy = FileActions.Copy(source, target, "sunset.jpg");
+        var moved = FileActions.Move(source, target, "beach.jpg");
+
+        Assert.Equal("sunset.jpg", Path.GetFileName(copy));
+        Assert.Equal("beach (1).jpg", Path.GetFileName(moved));
+        Assert.False(File.Exists(source));
+        Assert.Equal([2], File.ReadAllBytes(Path.Combine(target, "beach.jpg")));
+    }
+
+    [Fact]
     public void Rename_keeps_the_folder_and_the_content()
     {
         var source = _temp.Add(@"a\photo.jpg", [1]);
