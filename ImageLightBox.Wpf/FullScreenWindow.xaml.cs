@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using ImageLightBox.Core;
 
 namespace ImageLightBox.Wpf;
@@ -12,6 +13,8 @@ public partial class FullScreenWindow : Window
 {
     private readonly Func<Key, bool, bool> _handleKey;
     private readonly Action _sizeChanged;
+    private readonly FileDrag _drag = new();
+    private readonly DispatcherTimer _noteTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
 
     internal string? ImagePath { get; private set; }
     internal int DecodeSize { get; private set; }
@@ -24,6 +27,11 @@ public partial class FullScreenWindow : Window
         Owner = owner;
         _handleKey = handleKey;
         _sizeChanged = sizeChanged;
+        _noteTimer.Tick += (_, _) =>
+        {
+            _noteTimer.Stop();
+            NoteBorder.Visibility = Visibility.Collapsed;
+        };
         DecodeSize = GridLayout.DecodeSize(Math.Max(SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight)
             * VisualTreeHelper.GetDpi(owner).DpiScaleX);
     }
@@ -47,6 +55,21 @@ public partial class FullScreenWindow : Window
     }
 
     internal bool HasImage => Picture.Source is not null;
+
+    /// <summary>A short note at the top, which goes away by itself.</summary>
+    internal void ShowNote(string text)
+    {
+        NoteText.Text = text;
+        NoteBorder.Visibility = Visibility.Visible;
+        _noteTimer.Stop();
+        _noteTimer.Start();
+    }
+
+    private void OnDragPress(object sender, MouseButtonEventArgs e) => _drag.Press(ImagePath, e, this);
+
+    private void OnDragMove(object sender, MouseEventArgs e) => _drag.Move((DependencyObject)sender, e, this);
+
+    private void OnDragRelease(object sender, MouseButtonEventArgs e) => _drag.Cancel();
 
     // Maximized only now: this way it maximizes on the owner's monitor.
     private void OnLoaded(object sender, RoutedEventArgs e) => WindowState = WindowState.Maximized;

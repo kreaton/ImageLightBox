@@ -31,7 +31,7 @@ Enter a source folder and press Enter, or click **Open**, which does the same an
 
 JPEG, HEIC, PNG, GIF, BMP, TIFF and WebP files show as pictures. Videos such as `.mp4` and `.mov` show a frame from the video, with a ▷ badge, in every format Windows itself can play (HEVC needs Microsoft's HEVC Video Extensions). Anything else gets an icon with its type and file name, and can be deleted, moved or copied just the same.
 
-Left-click selects a file and shows its EXIF on the left, or for a movie its duration, size and camera details. Right-click a file for everything you can do with it: delete, move, copy, copy link, rename, full screen, map, and the fixes below. Each has a key too. After a delete or move the next file moves into its place and is selected, ready for the next decision.
+Left-click selects a file and shows its EXIF on the left, or for a movie its duration, size and camera details. Right-click a file for everything you can do with it: delete, move, copy, copy link, copy image, rename, full screen, map, and the fixes below. Each has a key too. After a delete or move the next file moves into its place and is selected, ready for the next decision.
 
 | Key | Action |
 | --- | --- |
@@ -42,6 +42,7 @@ Left-click selects a file and shows its EXIF on the left, or for a movie its dur
 | M | Move to a folder |
 | C | Copy to a folder |
 | Ctrl+C | Copy link: the file's full path |
+| Ctrl+Shift+C | Copy image: the picture itself, to paste into Paint, Photoshop or Word, or as a copy of the file in File Explorer |
 | F2 | Rename |
 | Enter or double-click | Full screen, or play a video |
 | L | Show the location on a map |
@@ -56,7 +57,13 @@ Left-click selects a file and shows its EXIF on the left, or for a movie its dur
 | Esc | Deselect, or leave full screen |
 | F1 | About ImageLightBox |
 
-In full screen, the arrow keys step through files, and the letter keys, Delete and F2 work the same.
+In full screen, the arrow keys step through files, and the letter keys, Delete, F2 and the Ctrl shortcuts work the same.
+
+## Dragging out and copying images
+
+Drag a thumbnail, or the picture in full screen, out of the window and drop it on a folder, the desktop or an email to copy the file there, just as if you had dragged it from File Explorer. The original stays where it is. Dropping it back on ImageLightBox does nothing.
+
+**Copy image** (Ctrl+Shift+C, or in the right-click menu) puts the picture itself on the clipboard, at full size and the right way up, HEIC included. Paste it into Paint, Photoshop, Word or a chat. Programs that read PNG from the clipboard keep its transparency; the rest get see-through parts on white instead of black. The file goes on the clipboard too, so pasting in File Explorer copies the file. Copy image is for pictures only: a video or other file can still be dragged out, or copied with **C**.
 
 ## Grouping
 

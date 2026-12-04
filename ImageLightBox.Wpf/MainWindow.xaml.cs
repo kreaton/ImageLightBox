@@ -60,6 +60,7 @@ public partial class MainWindow : Window
     private int _exifRequest;
     private int _wheelDelta;
     private bool _acting;
+    private readonly FileDrag _drag = new();
 
     public MainWindow()
     {
@@ -293,6 +294,57 @@ public partial class MainWindow : Window
         {
             SetStatus($"Can't copy the link: {ex.Message}"); // Another program has the clipboard open.
         }
+    }
+
+    // ---- Copy image ----
+
+    private void OnCopyImage(object sender, RoutedEventArgs e) => _ = CopyImageAsync();
+
+    /// <summary>
+    /// The picture itself, at full size, to paste into an image editor, and the file as well, which
+    /// pastes in File Explorer as a copy.
+    /// </summary>
+    private async Task CopyImageAsync()
+    {
+        if (_selected < 0)
+            return;
+        var path = _files[_selected];
+        var name = Path.GetFileName(path);
+        if (!FileKinds.IsImage(path))
+        {
+            Notify($"{name} isn't a picture, so it can't be copied as an image");
+            return;
+        }
+
+        Notify($"Copying {name}...");
+        ImageClipboard content;
+        try
+        {
+            // Off the UI thread: a big photo or a HEIC takes a moment, and one in the cloud downloads.
+            content = await Task.Run(() => ImageClipboard.Read(path));
+        }
+        catch (Exception ex)
+        {
+            Notify(File.Exists(path) ? $"Can't copy {name} as an image: {ex.Message}" : $"{name} is gone: something else moved or deleted it");
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetDataObject(content.ToDataObject(), copy: true);
+            Notify($"Copied {name} as an image");
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            Notify("Can't copy the image: another program has the clipboard open. Try again in a moment.");
+        }
+    }
+
+    /// <summary>The status bar, and a note in full screen, where the status bar can't be seen.</summary>
+    private void Notify(string text)
+    {
+        SetStatus(text);
+        _fullScreen?.ShowNote(text);
     }
 
     // ---- Checks: duplicates, wrong extensions, file dates ----
@@ -906,10 +958,17 @@ public partial class MainWindow : Window
     private void OnTileLeftDown(object sender, MouseButtonEventArgs e)
     {
         ThumbHost.Focus();
-        Select(((Tile)((FrameworkElement)sender).DataContext).Index);
+        var tile = (Tile)((FrameworkElement)sender).DataContext;
+        Select(tile.Index);
+        _drag.Press(tile.Path, e, this);
         if (e.ClickCount == 2)
             OpenFullScreen();
     }
+
+    // Dragging a thumbnail out drops the file itself, which copies it.
+    private void OnTileMouseMove(object sender, MouseEventArgs e) => _drag.Move((DependencyObject)sender, e, this);
+
+    private void OnTileLeftUp(object sender, MouseButtonEventArgs e) => _drag.Cancel();
 
     // Before the context menu opens, whose commands then apply to this image.
     private void OnTileRightDown(object sender, MouseButtonEventArgs e)
@@ -985,6 +1044,12 @@ public partial class MainWindow : Window
         {
             if (!isRepeat)
                 CopyLink();
+            return true;
+        }
+        if (key == Key.C && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            if (!isRepeat)
+                _ = CopyImageAsync();
             return true;
         }
         if (Keyboard.Modifiers != ModifierKeys.None)
@@ -1151,16 +1216,17 @@ public partial class MainWindow : Window
         return File.Exists(path) ? Path.GetDirectoryName(path) : null;
     }
 
+    // A file dragged out of the app and back in again is left alone: it would only rescan its folder.
     private void OnPreviewDragOver(object sender, DragEventArgs e)
     {
-        e.Effects = DroppedFolder(e) is not null ? DragDropEffects.Link : DragDropEffects.None;
+        e.Effects = !FileDrag.IsActive && DroppedFolder(e) is not null ? DragDropEffects.Link : DragDropEffects.None;
         e.Handled = true;
     }
 
     private void OnPreviewDrop(object sender, DragEventArgs e)
     {
         e.Handled = true;
-        if (DroppedFolder(e) is not { } folder)
+        if (FileDrag.IsActive || DroppedFolder(e) is not { } folder)
             return;
         SourceBox.Text = folder;
         Activate();

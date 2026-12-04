@@ -76,6 +76,7 @@ internal sealed class Tile(int index, string path, bool isCloudOnly) : INotifyPr
     public bool IsCloudOnly { get; } = isCloudOnly;
 
     public bool IsVideo { get; } = FileIcon.IsVideo(path);
+    public bool IsImage { get; } = FileKinds.IsImage(path);
 
     /// <summary>Instead of a picture: for a file that has none, or whose picture can't be had.</summary>
     public bool ShowIcon => !FileKinds.HasPicture(Path) || Failed;

@@ -10,9 +10,12 @@
         PreviewKeyDown="OnPreviewKeyDown"
         MouseDoubleClick="OnDoubleClick">
     <Grid>
-        <Image x:Name="Picture" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+        <!-- Dragging the picture, or the icon in its place, out of the window copies the file. -->
+        <Image x:Name="Picture" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+               MouseLeftButtonDown="OnDragPress" MouseLeftButtonUp="OnDragRelease" MouseMove="OnDragMove" />
         <!-- For a file that isn't an image, or an image that can't be decoded. -->
-        <StackPanel x:Name="IconPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+        <StackPanel x:Name="IconPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"
+                    Background="Transparent" MouseLeftButtonDown="OnDragPress" MouseLeftButtonUp="OnDragRelease" MouseMove="OnDragMove">
             <TextBlock x:Name="IconGlyph" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="120" Foreground="#B4B4C4" HorizontalAlignment="Center" />
             <TextBlock x:Name="IconLabel" FontSize="20" FontWeight="SemiBold" Foreground="#B4B4C4" HorizontalAlignment="Center" Margin="0,12,0,0" />
             <TextBlock x:Name="IconName" FontSize="20" Foreground="White" HorizontalAlignment="Center" Margin="0,6,0,0" />
@@ -24,7 +27,12 @@
         </Border>
         <Border Background="#99000000" CornerRadius="4" Padding="10,4" Margin="16"
                 HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False">
-            <TextBlock Foreground="White" Text="Esc close  ·  ← → previous, next  ·  Del delete  ·  M move  ·  C copy  ·  L map" />
+            <TextBlock Foreground="White" Text="Esc close  ·  ← → previous, next  ·  Del delete  ·  M move  ·  C copy  ·  Ctrl+Shift+C copy image  ·  L map" />
+        </Border>
+        <!-- What a command just did, such as copying the image, as the status bar is out of sight. -->
+        <Border x:Name="NoteBorder" Background="#CC22222E" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="10" Padding="16,8"
+                Margin="0,24,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed">
+            <TextBlock x:Name="NoteText" Foreground="White" FontSize="14" />
         </Border>
     </Grid>
 </Window>

@@ -204,7 +204,8 @@
         <!-- A file on the page. -->
         <DataTemplate x:Key="FileTile">
             <Border Margin="4" BorderThickness="3" CornerRadius="12" ToolTip="{Binding Path}"
-                    MouseLeftButtonDown="OnTileLeftDown" PreviewMouseRightButtonDown="OnTileRightDown">
+                    MouseLeftButtonDown="OnTileLeftDown" MouseLeftButtonUp="OnTileLeftUp" MouseMove="OnTileMouseMove"
+                    PreviewMouseRightButtonDown="OnTileRightDown">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Background" Value="{StaticResource CardBrush}" />
@@ -229,6 +230,9 @@
                         </MenuItem>
                         <MenuItem Header="Copy link" InputGestureText="Ctrl+C" Click="OnCopyLink">
                             <MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE71B;" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="Copy image" InputGestureText="Ctrl+Shift+C" Click="OnCopyImage" IsEnabled="{Binding IsImage}">
+                            <MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE91B;" /></MenuItem.Icon>
                         </MenuItem>
                         <MenuItem Header="Rename..." InputGestureText="F2" Click="OnRename">
                             <MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE8AC;" /></MenuItem.Icon>
