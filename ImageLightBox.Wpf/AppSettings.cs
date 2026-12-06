@@ -18,6 +18,9 @@ internal sealed class AppSettings
     public bool ImagesOnly { get; set; } = true;
     public GroupBy GroupBy { get; set; }
 
+    /// <summary>The monitor full screen opens on, such as \\.\DISPLAY2. Null: the one the main window is on.</summary>
+    public string? FullScreenMonitor { get; set; }
+
     /// <summary>Favorite source folders, in the order they were added.</summary>
     public List<string> FavoriteFolders { get; set; } = [];
 

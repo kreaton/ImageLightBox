@@ -1,6 +1,8 @@
 using System.IO;
 using System.Windows;
+using System.Runtime.InteropServices;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -8,7 +10,7 @@ using ImageLightBox.Core;
 
 namespace ImageLightBox.Wpf;
 
-/// <summary>Shows one file over the whole monitor the main window is on. The main window decides which.</summary>
+/// <summary>Shows one file over a whole monitor: the chosen one, or else the one the main window is on. The main window decides which file.</summary>
 public partial class FullScreenWindow : Window
 {
     private readonly Func<Key, bool, bool> _handleKey;
@@ -21,10 +23,16 @@ public partial class FullScreenWindow : Window
 
     /// <param name="handleKey">Handles a key the main window's way. Gets the key and whether it is a repeat.</param>
     /// <param name="sizeChanged">The right decode size is known once the window has been maximized.</param>
-    internal FullScreenWindow(Window owner, Func<Key, bool, bool> handleKey, Action sizeChanged)
+    /// <param name="monitor">The monitor to fill, or null for the owner's.</param>
+    internal FullScreenWindow(Window owner, Func<Key, bool, bool> handleKey, Action sizeChanged, DisplayMonitor? monitor)
     {
         InitializeComponent();
         Owner = owner;
+        if (monitor is not null)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            SourceInitialized += (_, _) => MoveToMonitor(monitor);
+        }
         _handleKey = handleKey;
         _sizeChanged = sizeChanged;
         _noteTimer.Tick += (_, _) =>
@@ -71,8 +79,21 @@ public partial class FullScreenWindow : Window
 
     private void OnDragRelease(object sender, MouseButtonEventArgs e) => _drag.Cancel();
 
-    // Maximized only now: this way it maximizes on the owner's monitor.
+    // Maximized only now: this way it maximizes on the monitor it was placed on, the owner's unless one was chosen.
     private void OnLoaded(object sender, RoutedEventArgs e) => WindowState = WindowState.Maximized;
+
+    /// <summary>Placed in physical pixels, as the monitors may not share the DPI.</summary>
+    private void MoveToMonitor(DisplayMonitor monitor)
+    {
+        var b = monitor.Bounds;
+        SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero, b.X + b.Width / 4, b.Y + b.Height / 4, b.Width / 2, b.Height / 2,
+            SwpNoZOrder | SwpNoActivate);
+    }
+
+    private const uint SwpNoZOrder = 0x0004, SwpNoActivate = 0x0010;
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {

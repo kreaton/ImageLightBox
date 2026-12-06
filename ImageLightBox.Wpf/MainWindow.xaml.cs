@@ -73,6 +73,7 @@ public partial class MainWindow : Window
         ConfirmDeleteBox.IsChecked = _settings.ConfirmDelete;
         ConfirmMoveBox.IsChecked = _settings.ConfirmMove;
         ImagesOnlyBox.IsChecked = _settings.ImagesOnly;
+        UpdateScreenText();
         SourceBox.Text = _settings.SourceFolder ?? "";
         SizeBox.SelectedItem = SizeBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => TagOf(i) == _settings.ThumbnailSize) ?? SizeBox.Items[0];
         GroupBox.SelectedItem = GroupBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == _settings.GroupBy.ToString()) ?? GroupBox.Items[0];
@@ -1610,6 +1611,42 @@ public partial class MainWindow : Window
 
     // ---- Full screen ----
 
+    /// <summary>A menu of the monitors attached now. The choice is remembered, and a monitor that is gone means this window's.</summary>
+    private void OnChooseScreen(object sender, RoutedEventArgs e)
+    {
+        ScreenMenu.Items.Clear();
+        var chosen = Monitors.Find(_settings.FullScreenMonitor);
+        AddScreenItem("The screen this window is on", null, chosen is null);
+        ScreenMenu.Items.Add(new Separator());
+        var monitors = Monitors.All();
+        for (var i = 0; i < monitors.Count; i++)
+            AddScreenItem(ScreenLabel(monitors[i], i), monitors[i].DeviceName, chosen?.DeviceName == monitors[i].DeviceName);
+        ScreenMenu.PlacementTarget = ScreenButton;
+        ScreenMenu.IsOpen = true;
+    }
+
+    private void AddScreenItem(string header, string? deviceName, bool isChecked)
+    {
+        var item = new MenuItem { Header = header, IsCheckable = true, IsChecked = isChecked };
+        item.Click += (_, _) =>
+        {
+            _settings.FullScreenMonitor = deviceName;
+            _settings.Save();
+            UpdateScreenText();
+        };
+        ScreenMenu.Items.Add(item);
+    }
+
+    private static string ScreenLabel(DisplayMonitor monitor, int index) =>
+        $"Screen {index + 1}{(monitor.IsPrimary ? " (main)" : "")}  ·  {monitor.Bounds.Width} × {monitor.Bounds.Height}";
+
+    private void UpdateScreenText()
+    {
+        var monitors = Monitors.All();
+        var index = monitors.ToList().FindIndex(m => string.Equals(m.DeviceName, _settings.FullScreenMonitor, StringComparison.OrdinalIgnoreCase));
+        ScreenText.Text = index < 0 ? "Full screen: this screen" : $"Full screen: screen {index + 1}";
+    }
+
     private void OpenFullScreen()
     {
         if (_selected >= 0 && FileIcon.IsVideo(_files[_selected]))
@@ -1620,7 +1657,7 @@ public partial class MainWindow : Window
         if (_selected < 0 || _fullScreen is not null)
             return;
 
-        _fullScreen = new FullScreenWindow(this, HandleKey, ShowInFullScreen);
+        _fullScreen = new FullScreenWindow(this, HandleKey, ShowInFullScreen, Monitors.Find(_settings.FullScreenMonitor));
         _fullScreen.Closed += (_, _) =>
         {
             _fullScreen = null;
