@@ -508,6 +508,17 @@
 
             <DockPanel Grid.Row="3">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <!-- Which monitor full screen opens on. The menu lists the monitors attached when it opens. -->
+                    <Button x:Name="ScreenButton" Style="{StaticResource PillButton}" Click="OnChooseScreen" Focusable="False" Margin="0,0,14,0"
+                            ToolTip="Choose the screen that full screen opens on">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ButtonIcon}" Text="&#xE7F4;" />
+                            <TextBlock x:Name="ScreenText" Text="Full screen: this screen" />
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu x:Name="ScreenMenu" Placement="Top" />
+                        </Button.ContextMenu>
+                    </Button>
                     <CheckBox x:Name="ImagesOnlyBox" Content="Images only" Margin="0,0,4,0" VerticalAlignment="Center" Focusable="False" Click="OnImagesOnlyChanged"
                               ToolTip="Hide videos, audio and other files that can't be shown as images" />
                     <CheckBox x:Name="ConfirmDeleteBox" Content="Confirm delete" VerticalAlignment="Center" Focusable="False" Click="OnConfirmChanged" />
