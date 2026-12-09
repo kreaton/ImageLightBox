@@ -1,0 +1,84 @@
+1
+00:00:00,300 --> 00:00:02,254
+Image Lightbox.
+[Tekst wygenerowany przez AI]
+
+2
+00:00:04,038 --> 00:00:06,599
+Tysiące zdjęć. Jedno popołudnie.
+
+3
+00:00:07,149 --> 00:00:09,641
+Patrz. Decyduj. Dalej.
+
+4
+00:00:10,259 --> 00:00:15,674
+Wskaż folder. Pojawi się każde zdjęcie, także z podfolderów.
+
+5
+00:00:16,481 --> 00:00:21,050
+Czterdzieści miniatur naraz albo cztery z bliska.
+
+6
+00:00:22,703 --> 00:00:28,118
+Kliknij zdjęcie, by zobaczyć aparat, ekspozycję, datę i GPS.
+
+7
+00:00:28,924 --> 00:00:34,596
+Oznacz folder gwiazdką, by go zapamiętać. Ctrl D pokazuje ulubione.
+
+8
+00:00:35,146 --> 00:00:42,373
+Zdjęcia w iCloud lub OneDrive zostają w chmurze. Nic się nie pobiera, dopóki nie naciśniesz G.
+
+9
+00:00:42,923 --> 00:00:50,150
+Każdy plik jest sprawdzany pod kątem duplikatów, złych rozszerzeń i niezgodnych dat.
+
+10
+00:00:50,700 --> 00:00:56,808
+To samo zdjęcie dwa razy? K zachowuje to i wysyła bliźniaka do Kosza.
+
+11
+00:00:58,477 --> 00:01:04,431
+Rozmazane. Za ciemne. Już było. Delete to jeden klawisz na zdjęcie.
+
+12
+00:01:06,254 --> 00:01:11,926
+X poprawia złe rozszerzenie. T ustawia datę pliku na datę zdjęcia.
+
+13
+00:01:12,476 --> 00:01:17,507
+M przenosi najlepsze do osobnego folderu. C je kopiuje.
+
+14
+00:01:18,698 --> 00:01:24,369
+F2 zmienia nazwę. Prawy przycisk pokazuje każdą akcję i jej klawisz.
+
+15
+00:01:24,919 --> 00:01:31,565
+Enter włącza pełny ekran. Strzałki przewijają, a każdy klawisz nadal działa.
+
+16
+00:01:32,696 --> 00:01:39,034
+L pokazuje, gdzie zrobiono zdjęcie, a mapa podąża za tobą do następnego.
+
+17
+00:01:40,473 --> 00:01:44,590
+Filmy pokazują jedną klatkę. Enter je odtwarza.
+
+18
+00:01:45,140 --> 00:01:48,325
+Jeden klawisz na każdą decyzję.
+
+19
+00:01:52,917 --> 00:01:56,717
+Darmowy i open source, na licencji MIT.
+
+20
+00:01:57,583 --> 00:02:01,306
+Image Lightbox. Patrz. Decyduj. Dalej.
+
+21
+00:02:02,249 --> 00:02:06,895
+Pobierz go za darmo z GitHuba. Link jest w opisie.

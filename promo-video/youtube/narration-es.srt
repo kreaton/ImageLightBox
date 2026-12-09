@@ -1,0 +1,84 @@
+1
+00:00:00,300 --> 00:00:02,254
+Image Lightbox.
+[Texto generado con IA]
+
+2
+00:00:04,038 --> 00:00:06,599
+Miles de fotos. Una tarde.
+
+3
+00:00:07,149 --> 00:00:09,709
+Mira. Decide. Siguiente.
+
+4
+00:00:10,259 --> 00:00:15,931
+Elige una carpeta. Aparecen todas sus fotos, también las de las subcarpetas.
+
+5
+00:00:16,481 --> 00:00:21,358
+Cuarenta miniaturas de un vistazo, o cuatro de cerca.
+
+6
+00:00:22,703 --> 00:00:28,374
+Haz clic en una foto para ver la cámara, la exposición, la fecha y el GPS.
+
+7
+00:00:28,924 --> 00:00:34,596
+Marca una carpeta con una estrella. Ctrl D muestra tus favoritas.
+
+8
+00:00:35,146 --> 00:00:42,373
+Las fotos de iCloud o OneDrive se quedan en la nube. No se descarga nada hasta que pulses G.
+
+9
+00:00:42,923 --> 00:00:50,150
+Se revisa cada archivo en busca de duplicados, extensiones incorrectas y fechas que no cuadran.
+
+10
+00:00:50,700 --> 00:00:57,927
+¿La misma foto dos veces? K conserva esta y envía su gemela a la Papelera de reciclaje.
+
+11
+00:00:58,477 --> 00:01:03,662
+Movida. Muy oscura. Ya vista. Supr es una tecla por foto.
+
+12
+00:01:06,254 --> 00:01:11,926
+X corrige la extensión. T pone la fecha de la toma como fecha del archivo.
+
+13
+00:01:12,476 --> 00:01:17,276
+M mueve las buenas a su propia carpeta. C las copia.
+
+14
+00:01:18,698 --> 00:01:24,369
+F2 cambia el nombre. Clic derecho para ver cada acción y su tecla.
+
+15
+00:01:24,919 --> 00:01:32,146
+Intro para pantalla completa. Las flechas avanzan, y todas las teclas siguen funcionando.
+
+16
+00:01:32,696 --> 00:01:38,419
+L muestra dónde se tomó, y el mapa te sigue a la siguiente foto.
+
+17
+00:01:40,473 --> 00:01:44,590
+Los vídeos muestran un fotograma. Intro los reproduce.
+
+18
+00:01:45,140 --> 00:01:48,171
+Una tecla para cada decisión.
+
+19
+00:01:52,917 --> 00:01:57,033
+Gratis y de código abierto, con licencia MIT.
+
+20
+00:01:57,583 --> 00:02:01,460
+Image Lightbox. Mira. Decide. Siguiente.
+
+21
+00:02:02,249 --> 00:02:08,049
+Descárgalo gratis desde GitHub. El enlace está en la descripción.

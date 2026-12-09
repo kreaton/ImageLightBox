@@ -1,0 +1,84 @@
+1
+00:00:00,300 --> 00:00:02,254
+Image Lightbox.
+[Teks dibuat dengan AI]
+
+2
+00:00:04,038 --> 00:00:06,599
+Ribuan foto. Satu sore.
+
+3
+00:00:07,149 --> 00:00:09,709
+Lihat. Putuskan. Berikutnya.
+
+4
+00:00:10,259 --> 00:00:15,931
+Arahkan ke sebuah folder. Semua foto di dalamnya muncul, termasuk subfolder.
+
+5
+00:00:16,481 --> 00:00:21,512
+Empat puluh thumbnail sekaligus, atau empat dari dekat.
+
+6
+00:00:22,703 --> 00:00:28,041
+Klik foto untuk melihat kamera, eksposur, tanggal, dan GPS.
+
+7
+00:00:28,924 --> 00:00:34,596
+Beri bintang untuk menyimpan folder. Ctrl D menampilkan favorit Anda.
+
+8
+00:00:35,146 --> 00:00:42,373
+Foto di iCloud atau OneDrive tetap di cloud. Tidak ada yang diunduh sampai Anda menekan G.
+
+9
+00:00:42,923 --> 00:00:50,108
+Setiap file diperiksa: duplikat, ekstensi yang salah, dan tanggal yang tidak cocok.
+
+10
+00:00:50,700 --> 00:00:57,927
+Foto yang sama dua kali? K menyimpan yang ini dan membuang kembarannya ke Recycle Bin.
+
+11
+00:00:58,477 --> 00:01:04,354
+Buram. Terlalu gelap. Sudah dilihat. Delete, satu tombol per foto.
+
+12
+00:01:06,254 --> 00:01:11,926
+X memperbaiki ekstensi. T mengatur tanggal file ke tanggal pemotretan.
+
+13
+00:01:12,476 --> 00:01:18,122
+M memindahkan foto pilihan ke foldernya sendiri. C menyalinnya.
+
+14
+00:01:18,698 --> 00:01:24,369
+F2 mengganti nama. Klik kanan untuk setiap tindakan dan tombolnya.
+
+15
+00:01:24,919 --> 00:01:32,146
+Enter untuk layar penuh. Tombol panah untuk berpindah, dan semua tombol tetap berfungsi.
+
+16
+00:01:32,696 --> 00:01:39,342
+L menunjukkan lokasi pemotretan, dan peta mengikuti Anda ke foto berikutnya.
+
+17
+00:01:40,473 --> 00:01:44,590
+Video menampilkan satu bingkai. Enter memutarnya.
+
+18
+00:01:45,140 --> 00:01:48,632
+Satu tombol untuk setiap keputusan.
+
+19
+00:01:52,917 --> 00:01:57,025
+Gratis dan open source, dengan lisensi MIT.
+
+20
+00:01:57,583 --> 00:02:01,699
+Image Lightbox. Lihat. Putuskan. Berikutnya.
+
+21
+00:02:02,249 --> 00:02:07,126
+Unduh gratis dari GitHub. Tautannya ada di deskripsi.

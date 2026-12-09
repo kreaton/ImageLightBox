@@ -1,0 +1,84 @@
+1
+00:00:00,300 --> 00:00:02,254
+Image Lightbox.
+[Texto gerado com IA]
+
+2
+00:00:04,038 --> 00:00:06,599
+Milhares de fotos. Uma tarde.
+
+3
+00:00:07,149 --> 00:00:09,641
+Olhe. Decida. Próxima.
+
+4
+00:00:10,259 --> 00:00:15,931
+Escolha uma pasta. Todas as fotos dela aparecem, inclusive das subpastas.
+
+5
+00:00:16,481 --> 00:00:21,204
+Quarenta miniaturas de uma vez, ou quatro de perto.
+
+6
+00:00:22,703 --> 00:00:27,811
+Clique numa foto para ver câmera, exposição, data e GPS.
+
+7
+00:00:28,924 --> 00:00:34,596
+Marque uma pasta com estrela para guardá-la. Ctrl D mostra seus favoritos.
+
+8
+00:00:35,146 --> 00:00:41,946
+Fotos no iCloud ou OneDrive ficam na nuvem. Nada é baixado até você apertar G.
+
+9
+00:00:42,923 --> 00:00:49,800
+Cada arquivo é verificado: duplicatas, extensões erradas e datas que não batem.
+
+10
+00:00:50,700 --> 00:00:57,038
+A mesma foto duas vezes? K fica com esta e manda a gêmea para a Lixeira.
+
+11
+00:00:58,477 --> 00:01:04,046
+Tremida. Escura demais. Já vista. Delete é uma tecla por foto.
+
+12
+00:01:06,254 --> 00:01:11,926
+X corrige uma extensão errada. T ajusta a data do arquivo para a data da foto.
+
+13
+00:01:12,476 --> 00:01:17,122
+M move as boas para uma pasta própria. C as copia.
+
+14
+00:01:18,698 --> 00:01:24,369
+F2 renomeia. Clique com o botão direito para ver cada ação e sua tecla.
+
+15
+00:01:24,919 --> 00:01:31,950
+Enter para tela cheia. As setas avançam, e todas as teclas continuam funcionando.
+
+16
+00:01:32,696 --> 00:01:38,958
+L mostra onde a foto foi tirada, e o mapa acompanha você até a próxima.
+
+17
+00:01:40,473 --> 00:01:44,590
+Vídeos mostram um quadro. Enter os reproduz.
+
+18
+00:01:45,140 --> 00:01:48,094
+Uma tecla para cada decisão.
+
+19
+00:01:52,917 --> 00:01:57,033
+Gratuito e de código aberto, sob a licença MIT.
+
+20
+00:01:57,583 --> 00:02:01,306
+Image Lightbox. Olhe. Decida. Próxima.
+
+21
+00:02:02,249 --> 00:02:06,818
+Baixe grátis no GitHub. O link está na descrição.

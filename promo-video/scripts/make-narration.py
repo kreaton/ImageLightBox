@@ -61,6 +61,24 @@ def stamp(s, srt):
     return f"{int(m):02}:{int(sec):02}"
 
 
+# A second line under the first subtitle, in each language. It is only in the .srt, never in the .txt the voice reads.
+AI_NOTE = {
+    'en': "[Text generated with AI]",
+    'da': "[Tekst genereret med AI]",
+    'de': "[Text mit KI generiert]",
+    'fr': "[Texte généré par IA]",
+    'pl': "[Tekst wygenerowany przez AI]",
+    'es': "[Texto generado con IA]",
+    'pt': "[Texto gerado com IA]",
+    'ja': "[AIで生成されたテキスト]",
+    'id': "[Teks dibuat dengan AI]",
+}
+
+
+def subtitle(text, i, lang):
+    return text + "\n" + AI_NOTE[lang] if i == 1 else text
+
+
 def write(name, scenes):
     txt, srt = [], []
     for i, (a, b, text) in enumerate(scenes, 1):
@@ -69,13 +87,14 @@ def write(name, scenes):
         end = min(t(b) - 0.25, start + words / 2.5 + 0.8)
         assert words / 2.6 < t(b) - start, f"too long for its scene: {text}"
         txt.append(f"{i:02}\t{stamp(start, False)}\t{text}")
-        srt.append(f"{i}\n{stamp(start, True)} --> {stamp(end, True)}\n{text}\n")
+        srt.append(f"{i}\n{stamp(start, True)} --> {stamp(end, True)}\n{subtitle(text, i, 'en')}\n")
     open(os.path.join(out, name + '.txt'), 'w', encoding='utf-8').write('\n'.join(txt) + '\n')
     open(os.path.join(out, name + '.srt'), 'w', encoding='utf-8').write('\n'.join(srt))
 
 
 # Translations of the landscape narration, one line per scene in the same order. Key names stay as the keyboard
-# of that language prints them (Strg and Entf in German, Entrée and Suppr in French).
+# of that language prints them (Strg and Entf in German, Entrée and Suppr in French, Intro and Supr in Spanish).
+# Portuguese is Brazilian.
 TRANSLATIONS = {
     'da': [
         "Image Lightbox.",
@@ -146,23 +165,142 @@ TRANSLATIONS = {
         "Image Lightbox. Regarder. Décider. Suivante.",
         "Téléchargez-le gratuitement sur GitHub. Le lien est dans la description.",
     ],
+    'pl': [
+        "Image Lightbox.",
+        "Tysiące zdjęć. Jedno popołudnie.",
+        "Patrz. Decyduj. Dalej.",
+        "Wskaż folder. Pojawi się każde zdjęcie, także z podfolderów.",
+        "Czterdzieści miniatur naraz albo cztery z bliska.",
+        "Kliknij zdjęcie, by zobaczyć aparat, ekspozycję, datę i GPS.",
+        "Oznacz folder gwiazdką, by go zapamiętać. Ctrl D pokazuje ulubione.",
+        "Zdjęcia w iCloud lub OneDrive zostają w chmurze. Nic się nie pobiera, dopóki nie naciśniesz G.",
+        "Każdy plik jest sprawdzany pod kątem duplikatów, złych rozszerzeń i niezgodnych dat.",
+        "To samo zdjęcie dwa razy? K zachowuje to i wysyła bliźniaka do Kosza.",
+        "Rozmazane. Za ciemne. Już było. Delete to jeden klawisz na zdjęcie.",
+        "X poprawia złe rozszerzenie. T ustawia datę pliku na datę zdjęcia.",
+        "M przenosi najlepsze do osobnego folderu. C je kopiuje.",
+        "F2 zmienia nazwę. Prawy przycisk pokazuje każdą akcję i jej klawisz.",
+        "Enter włącza pełny ekran. Strzałki przewijają, a każdy klawisz nadal działa.",
+        "L pokazuje, gdzie zrobiono zdjęcie, a mapa podąża za tobą do następnego.",
+        "Filmy pokazują jedną klatkę. Enter je odtwarza.",
+        "Jeden klawisz na każdą decyzję.",
+        "Darmowy i open source, na licencji MIT.",
+        "Image Lightbox. Patrz. Decyduj. Dalej.",
+        "Pobierz go za darmo z GitHuba. Link jest w opisie.",
+    ],
+    'es': [
+        "Image Lightbox.",
+        "Miles de fotos. Una tarde.",
+        "Mira. Decide. Siguiente.",
+        "Elige una carpeta. Aparecen todas sus fotos, también las de las subcarpetas.",
+        "Cuarenta miniaturas de un vistazo, o cuatro de cerca.",
+        "Haz clic en una foto para ver la cámara, la exposición, la fecha y el GPS.",
+        "Marca una carpeta con una estrella. Ctrl D muestra tus favoritas.",
+        "Las fotos de iCloud o OneDrive se quedan en la nube. No se descarga nada hasta que pulses G.",
+        "Se revisa cada archivo en busca de duplicados, extensiones incorrectas y fechas que no cuadran.",
+        "¿La misma foto dos veces? K conserva esta y envía su gemela a la Papelera de reciclaje.",
+        "Movida. Muy oscura. Ya vista. Supr es una tecla por foto.",
+        "X corrige la extensión. T pone la fecha de la toma como fecha del archivo.",
+        "M mueve las buenas a su propia carpeta. C las copia.",
+        "F2 cambia el nombre. Clic derecho para ver cada acción y su tecla.",
+        "Intro para pantalla completa. Las flechas avanzan, y todas las teclas siguen funcionando.",
+        "L muestra dónde se tomó, y el mapa te sigue a la siguiente foto.",
+        "Los vídeos muestran un fotograma. Intro los reproduce.",
+        "Una tecla para cada decisión.",
+        "Gratis y de código abierto, con licencia MIT.",
+        "Image Lightbox. Mira. Decide. Siguiente.",
+        "Descárgalo gratis desde GitHub. El enlace está en la descripción.",
+    ],
+    'pt': [
+        "Image Lightbox.",
+        "Milhares de fotos. Uma tarde.",
+        "Olhe. Decida. Próxima.",
+        "Escolha uma pasta. Todas as fotos dela aparecem, inclusive das subpastas.",
+        "Quarenta miniaturas de uma vez, ou quatro de perto.",
+        "Clique numa foto para ver câmera, exposição, data e GPS.",
+        "Marque uma pasta com estrela para guardá-la. Ctrl D mostra seus favoritos.",
+        "Fotos no iCloud ou OneDrive ficam na nuvem. Nada é baixado até você apertar G.",
+        "Cada arquivo é verificado: duplicatas, extensões erradas e datas que não batem.",
+        "A mesma foto duas vezes? K fica com esta e manda a gêmea para a Lixeira.",
+        "Tremida. Escura demais. Já vista. Delete é uma tecla por foto.",
+        "X corrige uma extensão errada. T ajusta a data do arquivo para a data da foto.",
+        "M move as boas para uma pasta própria. C as copia.",
+        "F2 renomeia. Clique com o botão direito para ver cada ação e sua tecla.",
+        "Enter para tela cheia. As setas avançam, e todas as teclas continuam funcionando.",
+        "L mostra onde a foto foi tirada, e o mapa acompanha você até a próxima.",
+        "Vídeos mostram um quadro. Enter os reproduz.",
+        "Uma tecla para cada decisão.",
+        "Gratuito e de código aberto, sob a licença MIT.",
+        "Image Lightbox. Olhe. Decida. Próxima.",
+        "Baixe grátis no GitHub. O link está na descrição.",
+    ],
+    'ja': [
+        "Image Lightbox.",
+        "何千枚もの写真。午後のひとときで。",
+        "見る。決める。次へ。",
+        "フォルダーを選ぶと、サブフォルダーまで全写真が表示されます。",
+        "40枚のサムネイルを一覧で、または4枚を大きく。",
+        "写真をクリックすると、カメラ、露出、日付、GPSが表示されます。",
+        "フォルダーに星を付けて保存。Ctrl Dでお気に入りを表示。",
+        "iCloudやOneDriveの写真はクラウドのまま。Gを押すまでダウンロードしません。",
+        "すべてのファイルの重複、間違った拡張子、合わない日付をチェックします。",
+        "同じ写真が2枚？Kでこちらを残し、もう一方をごみ箱へ送ります。",
+        "ブレている。暗すぎる。もう見た。Deleteキー一つで1枚ずつ。",
+        "Xで間違った拡張子を修正。Tでファイルの日付を撮影日に。",
+        "Mで残す写真を専用フォルダーへ移動。Cでコピー。",
+        "F2で名前を変更。右クリックで全操作とキーを表示。",
+        "Enterで全画面表示。矢印キーで次々に表示でき、すべてのキーがそのまま使えます。",
+        "Lで撮影場所を表示。次の写真に進むと地図も付いてきます。",
+        "動画は1コマを表示し、Enterで再生します。",
+        "すべての判断をキー一つで。",
+        "無料のオープンソース、MITライセンスです。",
+        "Image Lightbox。見る。決める。次へ。",
+        "GitHubから無料でダウンロード。リンクは概要欄にあります。",
+    ],
+    'id': [
+        "Image Lightbox.",
+        "Ribuan foto. Satu sore.",
+        "Lihat. Putuskan. Berikutnya.",
+        "Arahkan ke sebuah folder. Semua foto di dalamnya muncul, termasuk subfolder.",
+        "Empat puluh thumbnail sekaligus, atau empat dari dekat.",
+        "Klik foto untuk melihat kamera, eksposur, tanggal, dan GPS.",
+        "Beri bintang untuk menyimpan folder. Ctrl D menampilkan favorit Anda.",
+        "Foto di iCloud atau OneDrive tetap di cloud. Tidak ada yang diunduh sampai Anda menekan G.",
+        "Setiap file diperiksa: duplikat, ekstensi yang salah, dan tanggal yang tidak cocok.",
+        "Foto yang sama dua kali? K menyimpan yang ini dan membuang kembarannya ke Recycle Bin.",
+        "Buram. Terlalu gelap. Sudah dilihat. Delete, satu tombol per foto.",
+        "X memperbaiki ekstensi. T mengatur tanggal file ke tanggal pemotretan.",
+        "M memindahkan foto pilihan ke foldernya sendiri. C menyalinnya.",
+        "F2 mengganti nama. Klik kanan untuk setiap tindakan dan tombolnya.",
+        "Enter untuk layar penuh. Tombol panah untuk berpindah, dan semua tombol tetap berfungsi.",
+        "L menunjukkan lokasi pemotretan, dan peta mengikuti Anda ke foto berikutnya.",
+        "Video menampilkan satu bingkai. Enter memutarnya.",
+        "Satu tombol untuk setiap keputusan.",
+        "Gratis dan open source, dengan lisensi MIT.",
+        "Image Lightbox. Lihat. Putuskan. Berikutnya.",
+        "Unduh gratis dari GitHub. Tautannya ada di deskripsi.",
+    ],
 }
 
 
 too_long = []
 
+# About 15 characters a second is a normal speaking pace in the languages written with the Latin alphabet. Japanese
+# packs more into each character, so it gets about half that.
+CHARS_PER_SECOND = {'ja': 7.5}
+
 
 def write_translation(lang, lines):
     assert len(lines) == len(LANDSCAPE), lang
+    pace = CHARS_PER_SECOND.get(lang, 15)
     srt = []
     for i, ((a, b, _), text) in enumerate(zip(LANDSCAPE, lines), 1):
         start = 0.3 if a == 0 else t(a) + 0.3
         room = t(b) - 0.25 - start
-        # About 15 characters a second is a normal speaking pace in all three languages.
-        if len(text) / 15 > room:
-            too_long.append(f"{lang} {i}: {len(text) / 15:.1f} s of {room:.1f} s: {text}")
-        end = min(t(b) - 0.25, start + len(text) / 13 + 0.8)
-        srt.append(f"{i}\n{stamp(start, True)} --> {stamp(end, True)}\n{text}\n")
+        if len(text) / pace > room:
+            too_long.append(f"{lang} {i}: {len(text) / pace:.1f} s of {room:.1f} s: {text}")
+        end = min(t(b) - 0.25, start + len(text) / (pace * 13 / 15) + 0.8)
+        srt.append(f"{i}\n{stamp(start, True)} --> {stamp(end, True)}\n{subtitle(text, i, lang)}\n")
     open(os.path.join(out, f'narration-{lang}.srt'), 'w', encoding='utf-8').write('\n'.join(srt))
 
 
