@@ -50,6 +50,7 @@ public partial class MainWindow : Window
 
     private UniformGrid? _panel;
     private FullScreenWindow? _fullScreen;
+    private int _fullScreenShown = -1; // the index full screen last showed, for which way the transition goes
     private MapWindow? _map;
     private MapLocation? _location;
     private CancellationTokenSource? _scan;
@@ -465,6 +466,9 @@ public partial class MainWindow : Window
             tile.FixExtensionLabel = "Fix the extension";
         }
 
+        if (check is not null)
+            tile.SetFileDate(check.ModifiedUtc.ToLocalTime());
+
         tile.DateTip = check is { DateDiffers: true, Taken: { } taken }
             ? $"The file date differs from the date taken.\nTaken: {taken.LocalDateTime:g}\nFile modified: {check.ModifiedUtc.ToLocalTime():g}"
             : null;
@@ -825,6 +829,7 @@ public partial class MainWindow : Window
             var i = slots[s];
             var image = _loader.GetBest(_files[i], _decodeSize, out var failed);
             var tile = new Tile(i, _files[i], CloudFile.IsCloudOnly(_files[i])) { Image = image, Failed = failed, IsSelected = i == _selected, HasLocation = i == _selected && _location is not null };
+            tile.SetFileDate(ModifiedOf(_files[i]));
             ApplyChecks(tile);
             _tiles.Add(tile);
         }
@@ -1621,6 +1626,30 @@ public partial class MainWindow : Window
         var monitors = Monitors.All();
         for (var i = 0; i < monitors.Count; i++)
             AddScreenItem(ScreenLabel(monitors[i], i), monitors[i].DeviceName, chosen?.DeviceName == monitors[i].DeviceName);
+
+        // How full screen changes files; V steps through them there.
+        ScreenMenu.Items.Add(new Separator());
+        ScreenMenu.Items.Add(new MenuItem { Header = "Transition (V in full screen)", IsEnabled = false });
+        foreach (var kind in Enum.GetValues<FullScreenTransition>())
+        {
+            var item = new MenuItem { Header = FullScreenWindow.TransitionLabel(kind), IsCheckable = true, IsChecked = kind == _settings.FullScreenTransition };
+            item.Click += (_, _) =>
+            {
+                _settings.FullScreenTransition = kind;
+                _settings.Save();
+            };
+            ScreenMenu.Items.Add(item);
+        }
+        ScreenMenu.Items.Add(new Separator());
+        var sound = new MenuItem { Header = "Projector click sound", IsCheckable = true, IsChecked = _settings.ProjectorSound };
+        sound.Click += (_, _) =>
+        {
+            _settings.ProjectorSound = sound.IsChecked;
+            _settings.Save();
+            if (sound.IsChecked)
+                ProjectorSound.Play(); // so you hear what you turned on
+        };
+        ScreenMenu.Items.Add(sound);
         ScreenMenu.PlacementTarget = ScreenButton;
         ScreenMenu.IsOpen = true;
     }
@@ -1657,7 +1686,16 @@ public partial class MainWindow : Window
         if (_selected < 0 || _fullScreen is not null)
             return;
 
-        _fullScreen = new FullScreenWindow(this, HandleKey, ShowInFullScreen, Monitors.Find(_settings.FullScreenMonitor));
+        _fullScreenShown = -1;
+        _fullScreen = new FullScreenWindow(this, HandleKey, ShowInFullScreen, Monitors.Find(_settings.FullScreenMonitor),
+            _settings.FullScreenTransition, transition =>
+            {
+                _settings.FullScreenTransition = transition;
+                _settings.Save();
+            })
+        {
+            ProjectorSoundOn = _settings.ProjectorSound,
+        };
         _fullScreen.Closed += (_, _) =>
         {
             _fullScreen = null;
@@ -1679,7 +1717,12 @@ public partial class MainWindow : Window
         var path = _files[_selected];
         var image = _loader.GetBest(path, fullScreen.DecodeSize, out var failed);
         var cloudOnly = CloudFile.IsCloudOnly(path) && FileKinds.IsImage(path);
-        fullScreen.ShowImage(path, image, failed, $"{Path.GetFileName(path)}  ·  {_selected + 1:N0} of {_files.Count:N0}", cloudOnly);
+        var date = Tile.FormatDate(ModifiedOf(path));
+        var caption = date.Length == 0 ? Path.GetFileName(path) : $"{Path.GetFileName(path)}  ·  {date}";
+        // Back is from the left, on from the right; the same place again (after a delete) counts as on.
+        var step = _fullScreenShown >= 0 && _selected < _fullScreenShown ? -1 : 1;
+        _fullScreenShown = _selected;
+        fullScreen.ShowImage(path, image, failed, $"{caption}  ·  {_selected + 1:N0} of {_files.Count:N0}", cloudOnly, step);
         RequestImages();
 
         // Looking at it full screen is asking for it, unlike paging past it in the grid.

@@ -57,7 +57,18 @@ Left-click selects a file and shows its EXIF on the left, or for a movie its dur
 | Esc | Deselect, or leave full screen |
 | F1 | About ImageLightBox |
 
-In full screen, the arrow keys step through files, and the letter keys, Delete, F2 and the Ctrl shortcuts work the same.
+Each thumbnail shows the file's date, yyyy-mm-dd hh:mm, above its name.
+
+In full screen, the arrow keys step through files, and the letter keys, Delete, F2 and the Ctrl shortcuts work the same. The caption shows the file name and date.
+
+Full screen changes files with a transition, chosen in the **Full screen** menu at the bottom, or with **V** in full screen:
+
+- **Cut**: straight to the next file.
+- **Fade out and in**: through black.
+- **Slide**: the next file pushes the last one aside, from the right going on and from the left going back.
+- **Slide projector**: the changer pulls the slide out, the lamp shines through the empty gate, and the next slide lands with a jolt, with the sound of the changer. **Projector click sound** in the same menu turns the sound off.
+
+Paging fast skips the transitions, so holding an arrow key down still runs through files quickly.
 
 ## Dragging out and copying images
 
