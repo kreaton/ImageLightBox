@@ -76,15 +76,20 @@ Drag a thumbnail, or the picture in full screen, out of the window and drop it o
 
 **Copy image** (Ctrl+Shift+C, or in the right-click menu) puts the picture itself on the clipboard, at full size and the right way up, HEIC included. Paste it into Paint, Photoshop, Word or a chat. Programs that read PNG from the clipboard keep its transparency; the rest get see-through parts on white instead of black. The file goes on the clipboard too, so pasting in File Explorer copies the file. Copy image is for pictures only: a video or other file can still be dragged out, or copied with **C**.
 
-## Grouping
+## Grouping and sorting
 
 **Group** at the top picks how the files are laid out:
 
-- **None**: one long run, in the order of the scan.
-- **Folder**: each folder starts with a tile showing its path under the source folder and how many files it has. Click the tile to open that folder as the source.
-- **Year and month**: newest month first, and the newest files first within a month. A file goes by the date it was taken when the checks have read it, and otherwise by its modified date, so files still in the cloud are never opened to find out. The order settles once the checks are done.
+- **None**: one long run.
+- **Folder**: each folder starts with a tile showing its path under the source folder and how many files it has. Click the tile to open that folder as the source. Folders come in the order of the scan.
+- **Year and month**: each month starts with a tile. A file goes in the month it was taken when the checks have read that, and otherwise the month of its modified date, so files still in the cloud are never opened to find out. The months settle once the checks are done.
 
-The header tile takes the place of one thumbnail, and the arrow keys step past it. The choice is remembered.
+**Sort** next to it picks the order of the files, within each group when grouping:
+
+- **Name**: the order of the scan, like Explorer.
+- **Date, oldest first** (the default) and **Date, newest first**: by the file date shown under each thumbnail. By year and month, the months go the same way; by name they go newest first.
+
+The header tile takes the place of one thumbnail, and the arrow keys step past it. Both choices are remembered.
 
 ## Favorite folders
 
@@ -124,7 +129,7 @@ Enter, double-click, and the menu item that says Play for a video all open it in
 
 ## Good to know
 
-- **Thumbnail size.** Standard always fits four images, following the window size. The fixed sizes fit as many as the window has room for.
+- **Thumbnail size**, at the bottom. Standard always fits four images, following the window size. The fixed sizes fit as many as the window has room for.
 - **Delete goes to the Recycle Bin**, also with confirmation turned off. Folders without a Recycle Bin, such as most network shares, delete for good.
 - **Move and copy suggest the file's own name.** Pick a folder and press Enter to keep it, or type a new one. A name typed without an extension keeps the file's own, and a new name in the file's own folder renames it.
 - **Nothing gets overwritten.** The scan is recursive, so names often clash when moving into one folder: the later one becomes `name (1).jpg`. The same goes for a name you type that is already taken.

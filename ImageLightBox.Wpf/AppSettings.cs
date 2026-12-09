@@ -30,6 +30,7 @@ internal sealed class AppSettings
     public bool ConfirmMove { get; set; } = true;
     public bool ImagesOnly { get; set; } = true;
     public GroupBy GroupBy { get; set; }
+    public SortOrder Sort { get; set; } = SortOrder.DateAscending;
 
     /// <summary>The monitor full screen opens on, such as \\.\DISPLAY2. Null: the one the main window is on.</summary>
     public string? FullScreenMonitor { get; set; }
