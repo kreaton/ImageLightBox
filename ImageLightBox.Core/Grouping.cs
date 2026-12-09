@@ -9,6 +9,17 @@ public enum GroupBy
     Month,
 }
 
+/// <summary>The order of the files within a group, or in the whole list when not grouping.</summary>
+public enum SortOrder
+{
+    /// <summary>As the scan found them: by name like Explorer, one folder at a time.</summary>
+    Name,
+    /// <summary>By file date, oldest first.</summary>
+    DateAscending,
+    /// <summary>By file date, newest first.</summary>
+    DateDescending,
+}
+
 /// <summary>A run of files in the ordered list that share a folder or a month. <see cref="Start"/> is an index into that list.</summary>
 public sealed record FileGroup(string Title, int Start, int Count);
 
@@ -18,25 +29,53 @@ public sealed record FileGroup(string Title, int Start, int Count);
 /// </summary>
 public static class Grouping
 {
-    // Like the scanner: IMG_9 comes before IMG_10.
-    private static readonly StringComparer NameOrder =
-        StringComparer.Create(CultureInfo.InvariantCulture, CompareOptions.NumericOrdering | CompareOptions.IgnoreCase);
+    private sealed record Item(string Path, int Index, DateTime Date, string Month, string Folder);
 
     /// <summary>
-    /// By folder the scan order already keeps a folder's files together, so it stays. By month the
-    /// newest month comes first, and within a month the newest file.
+    /// Puts the files in order: first by group, then within each group by <paramref name="sort"/>.
+    /// Folders keep the order the scan found them in. Months go newest first, unless the sort is
+    /// oldest first. Files that tie keep the order they came in.
     /// </summary>
-    public static List<string> Order(IReadOnlyList<string> files, GroupBy by, Func<string, DateTime> date)
+    /// <param name="files">In scan order, which is the Name order.</param>
+    /// <param name="groupDate">The date a file's month is taken from.</param>
+    /// <param name="fileDate">The date the files are sorted by.</param>
+    public static List<string> Order(IReadOnlyList<string> files, GroupBy by, SortOrder sort,
+        Func<string, DateTime> groupDate, Func<string, DateTime> fileDate)
     {
-        if (by != GroupBy.Month)
-            return [.. files];
-
-        return files
-            .Select(path => (Path: path, Date: date(path)))
-            .OrderByDescending(f => f.Date)
-            .ThenBy(f => f.Path, NameOrder)
-            .Select(f => f.Path)
+        var items = files
+            .Select((path, i) => new Item(
+                path, i,
+                sort == SortOrder.Name ? default : fileDate(path),
+                by == GroupBy.Month ? groupDate(path).ToString("yyyy-MM", CultureInfo.InvariantCulture) : "",
+                by == GroupBy.Folder ? Path.GetDirectoryName(path) ?? "" : ""))
             .ToList();
+
+        IOrderedEnumerable<Item> ordered;
+        switch (by)
+        {
+            case GroupBy.Folder:
+                var firstSeen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                foreach (var item in items)
+                    firstSeen.TryAdd(item.Folder, item.Index);
+                ordered = items.OrderBy(f => firstSeen[f.Folder]);
+                break;
+            case GroupBy.Month:
+                ordered = sort == SortOrder.DateAscending
+                    ? items.OrderBy(f => f.Month, StringComparer.Ordinal)
+                    : items.OrderByDescending(f => f.Month, StringComparer.Ordinal);
+                break;
+            default:
+                ordered = items.OrderBy(_ => 0);
+                break;
+        }
+
+        ordered = sort switch
+        {
+            SortOrder.DateAscending => ordered.ThenBy(f => f.Date),
+            SortOrder.DateDescending => ordered.ThenByDescending(f => f.Date),
+            _ => ordered,
+        };
+        return ordered.ThenBy(f => f.Index).Select(f => f.Path).ToList();
     }
 
     /// <param name="ordered">Files in the order <see cref="Order"/> gave.</param>

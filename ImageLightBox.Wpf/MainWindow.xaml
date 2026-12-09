@@ -407,13 +407,12 @@
                         <ComboBoxItem Content="Folder" Tag="Folder" />
                         <ComboBoxItem Content="Year and month" Tag="Month" />
                     </ComboBox>
-                    <TextBlock Text="Size" Foreground="{StaticResource TextSecondary}" FontSize="13" VerticalAlignment="Center" Margin="14,0,10,0" />
-                    <ComboBox x:Name="SizeBox" MinWidth="170" VerticalAlignment="Center" SelectionChanged="OnSizeSelected">
-                        <ComboBoxItem Content="Standard (fits 4)" Tag="0" />
-                        <ComboBoxItem Content="Small (160 px)" Tag="160" />
-                        <ComboBoxItem Content="Medium (240 px)" Tag="240" />
-                        <ComboBoxItem Content="Large (360 px)" Tag="360" />
-                        <ComboBoxItem Content="Extra large (480 px)" Tag="480" />
+                    <TextBlock Text="Sort" Foreground="{StaticResource TextSecondary}" FontSize="13" VerticalAlignment="Center" Margin="14,0,10,0" />
+                    <ComboBox x:Name="SortBox" MinWidth="170" VerticalAlignment="Center" SelectionChanged="OnSortSelected"
+                              ToolTip="The order of the files, within each group when grouping. Dates are the file dates shown under the thumbnails.">
+                        <ComboBoxItem Content="Name" Tag="Name" />
+                        <ComboBoxItem Content="Date, oldest first" Tag="DateAscending" />
+                        <ComboBoxItem Content="Date, newest first" Tag="DateDescending" />
                     </ComboBox>
                     <Button Style="{StaticResource PillButton}" Click="OnAbout" Focusable="False" Margin="10,0,0,0" ToolTip="About Image Lightbox (F1)">
                         <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE946;" FontSize="15" Margin="0,1,0,0" />
@@ -512,6 +511,15 @@
 
             <DockPanel Grid.Row="3">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <TextBlock Text="Size" Foreground="{StaticResource TextSecondary}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <ComboBox x:Name="SizeBox" MinWidth="170" VerticalAlignment="Center" Margin="0,0,14,0" SelectionChanged="OnSizeSelected"
+                              Focusable="False" ToolTip="Thumbnail size">
+                        <ComboBoxItem Content="Standard (fits 4)" Tag="0" />
+                        <ComboBoxItem Content="Small (160 px)" Tag="160" />
+                        <ComboBoxItem Content="Medium (240 px)" Tag="240" />
+                        <ComboBoxItem Content="Large (360 px)" Tag="360" />
+                        <ComboBoxItem Content="Extra large (480 px)" Tag="480" />
+                    </ComboBox>
                     <!-- Which monitor full screen opens on. The menu lists the monitors attached when it opens. -->
                     <Button x:Name="ScreenButton" Style="{StaticResource PillButton}" Click="OnChooseScreen" Focusable="False" Margin="0,0,14,0"
                             ToolTip="Choose the screen that full screen opens on">

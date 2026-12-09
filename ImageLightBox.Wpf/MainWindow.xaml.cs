@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     private int[] _slotOf = [];
     private bool _slotsDirty = true;
     private GroupBy _groupBy;
+    private SortOrder _sort;
 
     // What the background checks found, and the files that left the list while they ran.
     private readonly Dictionary<string, FileCheck> _checks = new(StringComparer.OrdinalIgnoreCase);
@@ -78,6 +79,7 @@ public partial class MainWindow : Window
         SourceBox.Text = _settings.SourceFolder ?? "";
         SizeBox.SelectedItem = SizeBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => TagOf(i) == _settings.ThumbnailSize) ?? SizeBox.Items[0];
         GroupBox.SelectedItem = GroupBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == _settings.GroupBy.ToString()) ?? GroupBox.Items[0];
+        SortBox.SelectedItem = SortBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == _settings.Sort.ToString()) ?? SortBox.Items[0];
         UpdateFavoriteStar();
     }
 
@@ -187,12 +189,38 @@ public partial class MainWindow : Window
             return;
 
         _groupBy = by;
+        ApplyOrder();
+    }
+
+    // ---- Sorting: by name, or by file date either way, within each group ----
+
+    private void OnSortSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (SortBox.SelectedItem is not ComboBoxItem { Tag: string tag } || !Enum.TryParse<SortOrder>(tag, out var sort))
+            return;
+        _settings.Sort = sort;
+        if (sort == _sort)
+            return;
+
+        _sort = sort;
+        ApplyOrder();
+    }
+
+    /// <summary>Puts the files in the new order and shows the page the selected one is on, or the first.</summary>
+    private void ApplyOrder()
+    {
         Reorder();
         _page = _selected >= 0 ? PageOfFile(_selected) : 0;
         ShowPage();
         if (IsLoaded)
             ThumbHost.Focus();
     }
+
+    /// <summary>The file's modified date, as read by the scan: what the thumbnails show and the sort goes by.</summary>
+    private DateTime FileDateOf(string path) => _modified.TryGetValue(path, out var modified) ? modified : DateTime.MinValue;
+
+    /// <summary>Whether the order can change as the scan adds files, so each batch must be put in place.</summary>
+    private bool OrderNeedsSorting => _groupBy == GroupBy.Month || _sort != SortOrder.Name;
 
     /// <summary>
     /// The date a file is grouped by: when it was taken if the checks have read that, or else
@@ -204,15 +232,14 @@ public partial class MainWindow : Window
         : DateTime.MinValue;
 
     /// <summary>
-    /// Puts the files in the grouping's order, keeping the selected one selected. The dates are
-    /// kept as they were sorted by, so that a date read later can't split a month in two.
+    /// Puts the files in the grouping's and the sort's order, keeping the selected one selected. The
+    /// dates are kept as they were grouped by, so that a date read later can't split a month in two.
     /// </summary>
     private void Reorder()
     {
         var keep = _selected >= 0 ? _files[_selected] : null;
-        var ordered = _groupBy == GroupBy.Month
-            ? Grouping.Order(_files, GroupBy.Month, DateOf)
-            : [.. _files.OrderBy(f => _scanIndex.GetValueOrDefault(f, int.MaxValue))];
+        var scanOrder = _files.OrderBy(f => _scanIndex.GetValueOrDefault(f, int.MaxValue)).ToList();
+        var ordered = Grouping.Order(scanOrder, _groupBy, _sort, DateOf, FileDateOf);
         _orderDates = _groupBy == GroupBy.Month
             ? ordered.ToDictionary(f => f, DateOf, StringComparer.OrdinalIgnoreCase)
             : new(StringComparer.OrdinalIgnoreCase);
@@ -637,7 +664,10 @@ public partial class MainWindow : Window
             });
 
             foreach (var check in updated.Where(c => !_gone.Contains(c.Path)))
+            {
                 _checks[check.Path] = check;
+                _modified[check.Path] = check.ModifiedUtc.ToLocalTime(); // so the next sort uses the new date
+            }
             RefreshTileChecks();
             UpdateCheckSummary();
             if (_selected >= 0)
@@ -747,8 +777,8 @@ public partial class MainWindow : Window
             }
             _slotsDirty = true;
 
-            // By month the newest come first, so the first page changes while the scan runs.
-            if (_groupBy == GroupBy.Month)
+            // Sorted by date or month, a new file can go anywhere, so the first page changes while the scan runs.
+            if (OrderNeedsSorting)
             {
                 Reorder();
                 ShowPage();
