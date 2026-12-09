@@ -4,6 +4,19 @@ using ImageLightBox.Core;
 
 namespace ImageLightBox.Wpf;
 
+/// <summary>How full screen changes from one file to the next.</summary>
+public enum FullScreenTransition
+{
+    /// <summary>Straight to the next file.</summary>
+    Cut,
+    /// <summary>Out to black and in again.</summary>
+    Fade,
+    /// <summary>The next file pushes the last one aside, from the side it comes from.</summary>
+    Slide,
+    /// <summary>A slide projector's changer: out to the left, the lamp shines through, the next one lands with a jolt.</summary>
+    Projector,
+}
+
 /// <summary>Remembered between runs in %LOCALAPPDATA%\ImageLightBox. Losing them is harmless, so failures are ignored.</summary>
 internal sealed class AppSettings
 {
@@ -20,6 +33,11 @@ internal sealed class AppSettings
 
     /// <summary>The monitor full screen opens on, such as \\.\DISPLAY2. Null: the one the main window is on.</summary>
     public string? FullScreenMonitor { get; set; }
+
+    public FullScreenTransition FullScreenTransition { get; set; } = FullScreenTransition.Slide;
+
+    /// <summary>The slide changer's clack with the Slide projector transition.</summary>
+    public bool ProjectorSound { get; set; } = true;
 
     /// <summary>Favorite source folders, in the order they were added.</summary>
     public List<string> FavoriteFolders { get; set; } = [];

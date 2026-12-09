@@ -87,6 +87,18 @@ internal sealed class Tile(int index, string path, bool isCloudOnly) : INotifyPr
         set { field = value; Changed(); }
     }
 
+    /// <summary>When the file was last modified, as yyyy-MM-dd HH:mm local time; empty if it can't be read.</summary>
+    public string FileDate
+    {
+        get;
+        set { field = value; Changed(); }
+    } = "";
+
+    public void SetFileDate(DateTime local) => FileDate = FormatDate(local);
+
+    public static string FormatDate(DateTime local) =>
+        local == DateTime.MinValue ? "" : local.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
     public bool IsSelected
     {
         get;

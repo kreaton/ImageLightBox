@@ -268,7 +268,7 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="24" />
+                        <RowDefinition Height="40" />
                     </Grid.RowDefinitions>
                     <Image Source="{Binding Image}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -304,9 +304,13 @@
                             <TextBlock Style="{StaticResource FlagLetter}" Text="D" />
                         </Border>
                     </StackPanel>
-                    <TextBlock Grid.Row="1" Text="{Binding FileName}" TextTrimming="CharacterEllipsis"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" Margin="6,0"
-                               Foreground="{StaticResource TextSecondary}" />
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="6,0">
+                        <TextBlock Text="{Binding FileDate}" HorizontalAlignment="Center" FontSize="11"
+                                   Foreground="{StaticResource TextSecondary}" Opacity="0.75" />
+                        <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis"
+                                   HorizontalAlignment="Center" FontSize="12"
+                                   Foreground="{StaticResource TextSecondary}" />
+                    </StackPanel>
                 </Grid>
             </Border>
         </DataTemplate>
