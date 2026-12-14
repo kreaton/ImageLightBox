@@ -13,7 +13,7 @@
 
 **Clean up a pile of photos fast.**
 
-Page through thumbnails of every file under a folder, and delete, move or copy as you go.
+Page through thumbnails of every file under a folder (or only the folder itself), and delete, move or copy as you go, one file at a time or a whole selection at once.
 
 ▶️ **[Watch the video on YouTube](https://youtu.be/5C_7f7iljIc)**
 
@@ -27,17 +27,22 @@ The app checks for a newer version each time it starts, downloads it in the back
 
 ## Using it
 
-Enter a source folder and press Enter, or click **Open**, which does the same and also rescans the folder that's open. The ↑ button after **Browse** (or Alt+Up) opens the folder one level up. Files show up while the scan runs, sorted like Explorer, one folder at a time with subfolders after it.
+Enter a source folder and press Enter, or click **Open**, which does the same and also rescans the folder that's open. The ↑ button after **Browse** (or Alt+Up) opens the folder one level up. Files show up while the scan runs, sorted like Explorer, one folder at a time with subfolders after it. Untick **Subfolders** at the bottom to show only the folder's own files.
 
 JPEG, HEIC, PNG, GIF, BMP, TIFF and WebP files show as pictures. Videos such as `.mp4` and `.mov` show a frame from the video, with a ▷ badge, in every format Windows itself can play (HEVC needs Microsoft's HEVC Video Extensions). Anything else gets an icon with its type and file name, and can be deleted, moved or copied just the same.
 
 Left-click selects a file and shows its EXIF on the left, or for a movie its duration, size and camera details. Right-click a file for everything you can do with it: delete, move, copy, copy link, copy image, rename, full screen, map, and the fixes below. Each has a key too. After a delete or move the next file moves into its place and is selected, ready for the next decision.
+
+To delete, move or copy several files at once, select them first: Ctrl+click adds or removes a file, Shift+click selects everything from the last file clicked, Space adds or removes the selected file, and Ctrl+A selects all files. Selected files get a ✓ badge, the selection stays while you page, and the bottom bar shows how many are selected. Delete, M and C (and the right-click menu, which shows the count) then act on all of them: move and copy ask for a folder, and a name that is taken becomes "name (1).jpg" as always. Deleting several files always asks first. After a copy the files stay selected, so you can copy them somewhere else too. Dragging one of them out drags them all. Esc clears the selection.
 
 | Key | Action |
 | --- | --- |
 | Page Up, Page Down, mouse wheel | Previous, next page |
 | Home, End | First, last page |
 | Arrow keys | Move the selection, across pages too |
+| Ctrl+click, Shift+click | Select several files, or a range |
+| Space | Add the selected file to the selection, or take it out |
+| Ctrl+A | Select all files |
 | Delete | Delete |
 | M | Move to a folder, under the same or a new name |
 | C | Copy to a folder, under the same or a new name |
@@ -54,7 +59,7 @@ Left-click selects a file and shows its EXIF on the left, or for a movie its dur
 | G | Download from the cloud |
 | Ctrl+D | Favorite folders |
 | Alt+Up | Up one level |
-| Esc | Deselect, or leave full screen |
+| Esc | Clear the selection, deselect, or leave full screen |
 | F1 | About ImageLightBox |
 
 Each thumbnail shows the file's date, yyyy-mm-dd hh:mm, above its name.
@@ -72,7 +77,7 @@ Paging fast skips the transitions, so holding an arrow key down still runs throu
 
 ## Dragging out and copying images
 
-Drag a thumbnail, or the picture in full screen, out of the window and drop it on a folder, the desktop or an email to copy the file there, just as if you had dragged it from File Explorer. The original stays where it is. Dropping it back on ImageLightBox does nothing.
+Drag a thumbnail, or the picture in full screen, out of the window and drop it on a folder, the desktop or an email to copy the file there, just as if you had dragged it from File Explorer. With several files selected, dragging one of them drags them all. The original stays where it is. Dropping it back on ImageLightBox does nothing.
 
 **Copy image** (Ctrl+Shift+C, or in the right-click menu) puts the picture itself on the clipboard, at full size and the right way up, HEIC included. Paste it into Paint, Photoshop, Word or a chat. Programs that read PNG from the clipboard keep its transparency; the rest get see-through parts on white instead of black. The file goes on the clipboard too, so pasting in File Explorer copies the file. Copy image is for pictures only: a video or other file can still be dragged out, or copied with **C**.
 
@@ -130,9 +135,9 @@ Enter, double-click, and the menu item that says Play for a video all open it in
 ## Good to know
 
 - **Thumbnail size**, at the bottom. Standard always fits four images, following the window size. The fixed sizes fit as many as the window has room for.
-- **Delete goes to the Recycle Bin**, also with confirmation turned off. Folders without a Recycle Bin, such as most network shares, delete for good.
-- **Move and copy suggest the file's own name.** Pick a folder and press Enter to keep it, or type a new one. A name typed without an extension keeps the file's own, and a new name in the file's own folder renames it.
-- **Nothing gets overwritten.** The scan is recursive, so names often clash when moving into one folder: the later one becomes `name (1).jpg`. The same goes for a name you type that is already taken.
+- **Delete goes to the Recycle Bin**, also with confirmation turned off. Deleting several selected files always asks first, whatever **Confirm delete** says. Folders without a Recycle Bin, such as most network shares, delete for good.
+- **Move and copy suggest the file's own name.** Pick a folder and press Enter to keep it, or type a new one. A name typed without an extension keeps the file's own, and a new name in the file's own folder renames it. With several files selected, you pick only a folder and each file keeps its name; files already in that folder stay put.
+- **Nothing gets overwritten.** With **Subfolders** on, the scan is recursive, so names often clash when moving into one folder: the later one becomes `name (1).jpg`. The same goes for a name you type that is already taken.
 - **Holding a key down doesn't repeat** delete, move or copy, so a stuck key can't run through a folder.
 - **HEIC needs nothing from the Microsoft Store.** Magick.NET decodes it, at the price of about 25 MB of native code. A HEIC decodes in full even for a thumbnail, so these are slower than JPEGs, which WIC scales while decoding.
 - **Paging is instant once decoded.** Up to 1 GB of images stays in memory, and the pages around the current one load ahead of time.
