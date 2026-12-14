@@ -18,8 +18,9 @@ public static class FileScanner
     /// <summary>
     /// Depth first in name order, with a folder's own files before its subfolders', so the
     /// order never changes while the scan is running. Unreadable folders are skipped.
+    /// Without subfolders, only the root's own files.
     /// </summary>
-    public static IEnumerable<string> Enumerate(string root, CancellationToken cancellation = default)
+    public static IEnumerable<string> Enumerate(string root, CancellationToken cancellation = default, bool includeSubfolders = true)
     {
         var pending = new Stack<string>();
         pending.Push(root);
@@ -33,7 +34,9 @@ public static class FileScanner
             try
             {
                 files = Directory.EnumerateFiles(folder, "*", Options).ToArray();
-                subfolders = Directory.EnumerateDirectories(folder, "*", Options).Where(d => !IsLink(d)).ToArray();
+                subfolders = includeSubfolders
+                    ? Directory.EnumerateDirectories(folder, "*", Options).Where(d => !IsLink(d)).ToArray()
+                    : [];
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

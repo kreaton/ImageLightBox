@@ -56,6 +56,18 @@ public sealed class FileScannerTests : IDisposable
     }
 
     [Fact]
+    public void Without_subfolders_finds_only_the_folders_own_files()
+    {
+        _temp.Add("a.jpg");
+        _temp.Add(@"sub\b.jpg");
+        _temp.Add(@"sub\deep\c.jpg");
+
+        var found = FileScanner.Enumerate(_temp.Root, includeSubfolders: false).Select(p => Path.GetRelativePath(_temp.Root, p));
+
+        Assert.Equal(["a.jpg"], found);
+    }
+
+    [Fact]
     public void Orders_numerically_with_a_folders_own_images_before_its_subfolders()
     {
         _temp.Add(@"b\1.jpg");

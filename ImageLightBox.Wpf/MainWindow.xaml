@@ -205,12 +205,16 @@
         <DataTemplate x:Key="FileTile">
             <Border Margin="4" BorderThickness="3" CornerRadius="12" ToolTip="{Binding Path}"
                     MouseLeftButtonDown="OnTileLeftDown" MouseLeftButtonUp="OnTileLeftUp" MouseMove="OnTileMouseMove"
-                    PreviewMouseRightButtonDown="OnTileRightDown">
+                    PreviewMouseRightButtonDown="OnTileRightDown" ContextMenuOpening="OnTileMenuOpening">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Background" Value="{StaticResource CardBrush}" />
                         <Setter Property="BorderBrush" Value="Transparent" />
                         <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMarked}" Value="True">
+                                <Setter Property="Background" Value="#508B5CF6" />
+                                <Setter Property="BorderBrush" Value="#808B5CF6" />
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                 <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
                             </DataTrigger>
@@ -219,13 +223,13 @@
                 </Border.Style>
                 <Border.ContextMenu>
                     <ContextMenu>
-                        <MenuItem Header="Delete" InputGestureText="Del" Click="OnDelete">
+                        <MenuItem Header="Delete" Tag="Delete" InputGestureText="Del" Click="OnDelete">
                             <MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE74D;" /></MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Header="Move to..." InputGestureText="M" Click="OnMove">
+                        <MenuItem Header="Move to..." Tag="Move" InputGestureText="M" Click="OnMove">
                             <MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE8DE;" /></MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Header="Copy to..." InputGestureText="C" Click="OnCopy">
+                        <MenuItem Header="Copy to..." Tag="Copy" InputGestureText="C" Click="OnCopy">
                             <MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE8C8;" /></MenuItem.Icon>
                         </MenuItem>
                         <MenuItem Header="Copy link" InputGestureText="Ctrl+C" Click="OnCopyLink">
@@ -281,6 +285,10 @@
                                    HorizontalAlignment="Center" Foreground="{StaticResource TextSecondary}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,6,0,0">
+                        <Border Style="{StaticResource Badge}" Background="{StaticResource AccentBrush}" ToolTip="Selected: Delete, M and C act on all selected files. Ctrl+click to unselect."
+                                Visibility="{Binding IsMarked, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Style="{StaticResource BadgeIcon}" Text="&#xE73E;" />
+                        </Border>
                         <Border Style="{StaticResource Badge}" ToolTip="In the cloud: not downloaded to this PC. Press G to download it."
                                 Visibility="{Binding IsCloudOnly, Converter={StaticResource BoolToVis}}">
                             <TextBlock Style="{StaticResource BadgeIcon}" Text="&#xE753;" />
@@ -531,6 +539,8 @@
                             <ContextMenu x:Name="ScreenMenu" Placement="Top" />
                         </Button.ContextMenu>
                     </Button>
+                    <CheckBox x:Name="SubfoldersBox" Content="Subfolders" Margin="0,0,4,0" VerticalAlignment="Center" Focusable="False" Click="OnSubfoldersChanged"
+                              ToolTip="Show the files in the source folder's subfolders too. Off: only the folder's own files." />
                     <CheckBox x:Name="ImagesOnlyBox" Content="Images only" Margin="0,0,4,0" VerticalAlignment="Center" Focusable="False" Click="OnImagesOnlyChanged"
                               ToolTip="Hide videos, audio and other files that can't be shown as images" />
                     <CheckBox x:Name="ConfirmDeleteBox" Content="Confirm delete" VerticalAlignment="Center" Focusable="False" Click="OnConfirmChanged" />

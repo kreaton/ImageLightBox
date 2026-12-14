@@ -105,6 +105,13 @@ internal sealed class Tile(int index, string path, bool isCloudOnly) : INotifyPr
         set { field = value; Changed(); }
     }
 
+    /// <summary>Part of the multi-selection (Ctrl+click, Shift+click, Space, Ctrl+A) that delete, move and copy act on.</summary>
+    public bool IsMarked
+    {
+        get;
+        set { field = value; Changed(); }
+    }
+
     public bool HasLocation
     {
         get;

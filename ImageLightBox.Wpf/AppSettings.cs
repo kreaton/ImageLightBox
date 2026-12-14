@@ -29,6 +29,9 @@ internal sealed class AppSettings
     public bool ConfirmDelete { get; set; } = true;
     public bool ConfirmMove { get; set; } = true;
     public bool ImagesOnly { get; set; } = true;
+
+    /// <summary>Scan the source folder's subfolders too, or only its own files.</summary>
+    public bool IncludeSubfolders { get; set; } = true;
     public GroupBy GroupBy { get; set; }
     public SortOrder Sort { get; set; } = SortOrder.DateAscending;
 
