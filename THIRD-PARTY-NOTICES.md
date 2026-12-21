@@ -29,7 +29,7 @@ These packages are pulled in by the libraries above and are shipped with the app
 
 ## Build, test and tooling (not distributed)
 
-Used to build, test or render promotional material only; not part of the shipped application.
+Used to build or test only; not part of the shipped application.
 
 | Library | Version | Licence | Source | Modified |
 |---|---|---|---|---|
