@@ -66,12 +66,13 @@ public partial class MainWindow : Window
     private int _exifRequest;
     private int _wheelDelta;
     private bool _acting;
-    private readonly FileDrag _drag = new();
+    private readonly FileDrag _drag;
 
     public MainWindow()
     {
         InitializeComponent();
 
+        _drag = new FileDrag(paths => _ = ForgetMovedOutAsync(paths));
         _loader = new ThumbnailLoader(Dispatcher);
         _loader.Loaded += OnImageLoaded;
         ThumbList.ItemsSource = _tiles;
@@ -1008,16 +1009,16 @@ public partial class MainWindow : Window
         var tile = (Tile)((FrameworkElement)sender).DataContext;
         var modifiers = Keyboard.Modifiers;
 
+        if (modifiers == ModifierKeys.Shift)
+        {
+            // Either a Shift+click or the start of a move. The range is selected only when the button
+            // comes up without a drag, or else dragging one file would take the whole range along.
+            _drag.Press(_marked.Contains(tile.Path) ? MarkedPaths() : [tile.Path], e, this);
+            return;
+        }
         if (modifiers.HasFlag(ModifierKeys.Shift))
         {
-            // Shift+click selects the range from the last click; with Ctrl it adds to what's selected.
-            var from = _anchor >= 0 && _anchor < _files.Count ? _anchor : Math.Max(_selected, 0);
-            if (!modifiers.HasFlag(ModifierKeys.Control))
-                _marked.Clear();
-            for (var i = Math.Min(from, tile.Index); i <= Math.Max(from, tile.Index); i++)
-                _marked.Add(_files[i]);
-            Select(tile.Index);
-            UpdateMarks();
+            SelectRangeTo(tile.Index, add: modifiers.HasFlag(ModifierKeys.Control));
             return;
         }
         if (modifiers.HasFlag(ModifierKeys.Control))
@@ -1041,14 +1042,33 @@ public partial class MainWindow : Window
             OpenFullScreen();
     }
 
-    // Dragging a thumbnail out drops the file itself, which copies it.
+    /// <summary>Shift+click selects the range from the last click; with Ctrl it adds to what's selected.</summary>
+    private void SelectRangeTo(int index, bool add)
+    {
+        var from = _anchor >= 0 && _anchor < _files.Count ? _anchor : Math.Max(_selected, 0);
+        if (!add)
+            _marked.Clear();
+        for (var i = Math.Min(from, index); i <= Math.Max(from, index); i++)
+            _marked.Add(_files[i]);
+        Select(index);
+        UpdateMarks();
+    }
+
+    // Dragging a thumbnail out drops the file itself, which copies it, or with Shift moves it.
     private void OnTileMouseMove(object sender, MouseEventArgs e) => _drag.Move((DependencyObject)sender, e, this);
 
-    // A click on one of several selected files that didn't become a drag selects just that one.
+    // A click on one of several selected files that didn't become a drag selects just that one,
+    // and a Shift+click that didn't selects the range.
     private void OnTileLeftUp(object sender, MouseButtonEventArgs e)
     {
         var wasPressed = _drag.IsPressed;
         _drag.Cancel();
+        if (wasPressed && _drag.IsMove)
+        {
+            if (((FrameworkElement)sender).DataContext is Tile clicked)
+                SelectRangeTo(clicked.Index, add: false);
+            return;
+        }
         if (wasPressed && Keyboard.Modifiers == ModifierKeys.None && _marked.Count > 0
             && ((FrameworkElement)sender).DataContext is Tile tile && _marked.Contains(tile.Path))
             ClearMarks();
@@ -1625,6 +1645,69 @@ public partial class MainWindow : Window
             done => $"Copied {FilesText(done)} to {folder}");
     }
 
+    /// <summary>
+    /// After files were dragged out with Shift: takes each off the list once it has left its folder.
+    /// File Explorer moves them in its own time, which between drives can be long, and may be cancelled
+    /// or refused; a file that stays put stays in the list.
+    /// </summary>
+    private async Task ForgetMovedOutAsync(IReadOnlyList<string> paths)
+    {
+        var waiting = paths.ToList();
+        var moved = 0;
+        var giveUp = DateTime.UtcNow.AddMinutes(30);
+        while (waiting.Count > 0 && DateTime.UtcNow < giveUp)
+        {
+            // With the folder gone too, it's more likely an unplugged drive than a move.
+            var left = await Task.Run(() => waiting
+                .Where(p => !File.Exists(p) && Directory.Exists(Path.GetDirectoryName(p)))
+                .ToList());
+            if (left.Count > 0)
+            {
+                waiting.RemoveAll(left.Contains);
+                moved += left.Count;
+                RemoveFromList(left);
+                SetStatus(paths.Count == 1
+                    ? $"Moved {Path.GetFileName(paths[0])} out"
+                    : $"Moved {moved:N0} of {FilesText(paths.Count)} out");
+            }
+            if (waiting.Count > 0)
+                await Task.Delay(300);
+        }
+    }
+
+    /// <summary>
+    /// Takes files that went away by themselves off the list. The selected file stays selected;
+    /// if it was one of them, the next file moves into its place, as after a delete.
+    /// </summary>
+    private void RemoveFromList(List<string> paths)
+    {
+        paths = paths.Where(_files.Contains).ToList();
+        if (paths.Count == 0)
+            return; // Another folder was opened meanwhile.
+
+        var selected = _selected >= 0 ? _files[_selected] : null;
+        var selectedLeft = selected is not null && paths.Contains(selected);
+        var place = selectedLeft ? _selected - paths.Count(p => _files.IndexOf(p) < _selected) : -1;
+        foreach (var path in paths)
+            ForgetFile(path);
+        UpdateCheckSummary();
+
+        if (!selectedLeft)
+        {
+            _selected = selected is null ? -1 : _files.IndexOf(selected);
+            ShowPage();
+            return;
+        }
+
+        _selected = _files.Count == 0 ? -1 : Math.Min(place, _files.Count - 1);
+        if (_selected >= 0)
+            _page = PageOfFile(_selected);
+        ShowPage();
+        if (_selected < 0)
+            _fullScreen?.Close();
+        Select(_selected);
+    }
+
     private string? PickFolder(string title)
     {
         var dialog = new OpenFolderDialog { Title = title };
@@ -2011,7 +2094,7 @@ public partial class MainWindow : Window
             {
                 _settings.FullScreenTransition = transition;
                 _settings.Save();
-            })
+            }, paths => _ = ForgetMovedOutAsync(paths))
         {
             ProjectorSoundOn = _settings.ProjectorSound,
         };

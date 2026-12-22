@@ -83,6 +83,8 @@ Paging fast skips the transitions, so holding an arrow key down still runs throu
 
 Drag a thumbnail, or the picture in full screen, out of the window and drop it on a folder, the desktop or an email to copy the file there, just as if you had dragged it from File Explorer. With several files selected, dragging one of them drags them all. The original stays where it is. Dropping it back on ImageLightBox does nothing.
 
+Hold **Shift** as you start dragging to move the file instead of copying it. It leaves the list once it has been moved, and the next file takes its place. File Explorer does the move, so it is File Explorer that asks if the name is already taken there, and Ctrl+Z in File Explorer undoes it. **Confirm move** doesn't ask about a drag.
+
 **Copy image** (Ctrl+Shift+C, or in the right-click menu) puts the picture itself on the clipboard, at full size and the right way up, HEIC included. Paste it into Paint, Photoshop, Word or a chat. Programs that read PNG from the clipboard keep its transparency; the rest get see-through parts on white instead of black. The file goes on the clipboard too, so pasting in File Explorer copies the file. Copy image is for pictures only: a video or other file can still be dragged out, or copied with **C**.
 
 ## Grouping and sorting

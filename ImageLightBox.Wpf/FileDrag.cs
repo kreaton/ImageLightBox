@@ -6,10 +6,12 @@ namespace ImageLightBox.Wpf;
 
 /// <summary>
 /// Drags a file out of the app the way File Explorer does, so that dropping it on a folder, the
-/// desktop or another program copies it there. A press, then a move past the system's drag
-/// distance with the button still down, starts it; a plain click stays a click.
+/// desktop or another program copies it there, or moves it there when Shift was down at the press.
+/// A press, then a move past the system's drag distance with the button still down, starts it;
+/// a plain click stays a click.
 /// </summary>
-internal sealed class FileDrag
+/// <param name="movedOut">Gets the files after they were dropped to be moved. The move may still be running, or not happen at all.</param>
+internal sealed class FileDrag(Action<IReadOnlyList<string>> movedOut)
 {
     private Point? _start;
     private string[] _paths = [];
@@ -26,7 +28,11 @@ internal sealed class FileDrag
     {
         _paths = [.. paths];
         _start = _paths.Length > 0 && e.ClickCount == 1 ? e.GetPosition(relativeTo) : null;
+        IsMove = Keyboard.Modifiers == ModifierKeys.Shift;
     }
+
+    /// <summary>Shift was down at the press, so dragging moves the files instead of copying them.</summary>
+    public bool IsMove { get; private set; }
 
     /// <summary>The button went down and no drag has started (yet).</summary>
     public bool IsPressed => _start is not null;
@@ -53,16 +59,26 @@ internal sealed class FileDrag
         if (paths.Length == 0)
             return; // Something else moved or deleted them.
 
-        // Copy only: a move would take the file away from under the app.
+        // Only the one effect is offered: with both, File Explorer would move by default within a drive.
+        var move = IsMove;
         var data = new DataObject(DataFormats.FileDrop, paths);
+        var cancelled = false;
+        QueryContinueDragEventHandler onQuery = (_, args) => cancelled |= args.EscapePressed;
+        DragDrop.AddQueryContinueDragHandler(source, onQuery);
         IsActive = true;
         try
         {
-            DragDrop.DoDragDrop(source, data, DragDropEffects.Copy);
+            DragDrop.DoDragDrop(source, data, move ? DragDropEffects.Move : DragDropEffects.Copy);
         }
         finally
         {
             IsActive = false;
+            DragDrop.RemoveQueryContinueDragHandler(source, onQuery);
         }
+
+        // Where the files are dropped is what moves them; the app itself never deletes them. The
+        // effect that comes back can't be trusted: File Explorer may report None for a move it does itself.
+        if (move && !cancelled)
+            movedOut(paths);
     }
 }

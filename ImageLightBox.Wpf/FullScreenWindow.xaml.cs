@@ -17,7 +17,7 @@ public partial class FullScreenWindow : Window
     private readonly Func<Key, bool, bool> _handleKey;
     private readonly Action _sizeChanged;
     private readonly Action<FullScreenTransition> _transitionChanged;
-    private readonly FileDrag _drag = new();
+    private readonly FileDrag _drag;
     private readonly DispatcherTimer _noteTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
 
     internal string? ImagePath { get; private set; }
@@ -27,10 +27,12 @@ public partial class FullScreenWindow : Window
     /// <param name="sizeChanged">The right decode size is known once the window has been maximized.</param>
     /// <param name="monitor">The monitor to fill, or null for the owner's.</param>
     /// <param name="transitionChanged">V chose another transition, to be remembered.</param>
+    /// <param name="movedOut">The file was dragged out with Shift, to be moved.</param>
     internal FullScreenWindow(Window owner, Func<Key, bool, bool> handleKey, Action sizeChanged, DisplayMonitor? monitor,
-        FullScreenTransition transition, Action<FullScreenTransition> transitionChanged)
+        FullScreenTransition transition, Action<FullScreenTransition> transitionChanged, Action<IReadOnlyList<string>> movedOut)
     {
         InitializeComponent();
+        _drag = new FileDrag(movedOut);
         Transition = transition;
         _transitionChanged = transitionChanged;
         Owner = owner;
