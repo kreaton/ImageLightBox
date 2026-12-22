@@ -7,7 +7,9 @@
 ![WPF](https://img.shields.io/badge/UI-WPF-lightgrey)
 [![GitHub stars](https://img.shields.io/github/stars/kreaton/ImageLightBox?style=flat&logo=github&color=yellow)](https://github.com/kreaton/ImageLightBox/stargazers)
 
-⭐ If ImageLightBox earns a place on your machine, [star it on GitHub](https://github.com/kreaton/ImageLightBox) — it's free, made by one developer, and stars are how other people find it.
+⭐ If ImageLightBox earns a place on your machine, [star it on GitHub](https://github.com/kreaton/ImageLightBox) — it's free, made by one developer, and stars are how other people find it. I'd also be grateful if you <a href="https://www.buymeacoffee.com/phejndorf"><img src="https://img.shields.io/badge/buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black" alt="buy me a coffee ☕" align="top"></a> to show your appreciation.
+
+⬇️ **[Download the installer](https://github.com/kreaton/ImageLightBox/releases/latest/download/ImageLightBox-win-Setup.exe)** · [How to install](#install)
 
 ![ImageLightBox: clean up a pile of photos, one key at a time](images/banner.png)
 
@@ -21,9 +23,9 @@ Page through thumbnails of every file under a folder (or only the folder itself)
 
 **[Download the installer](https://github.com/kreaton/ImageLightBox/releases/latest/download/ImageLightBox-win-Setup.exe)** and run it. If your PC doesn't have the .NET 10 Desktop Runtime yet, the installer adds it.
 
-The installer isn't code-signed, so Windows may warn you about it. To continue, choose **More info → Run anyway**.
+The installer isn't code-signed and not many people have downloaded it yet, so expect warnings along the way.
 
-The app checks for a newer version each time it starts, downloads it in the background and installs it when you close the app. To update right away, click the ⓘ button and choose **Check for updates**. To remove the app, use **Settings → Apps → Installed apps** in Windows.
+The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) shows each step, and also covers [other blockers](https://kreaton.github.io/WindowsApps/#blocked) such as Smart App Control, antivirus and work PCs.
 
 ## Using it
 
