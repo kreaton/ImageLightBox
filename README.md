@@ -27,6 +27,8 @@ The installer isn't code-signed and not many people have downloaded it yet, so e
 
 The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) shows each step, and also covers [other blockers](https://kreaton.github.io/WindowsApps/#blocked) such as Smart App Control, antivirus and work PCs.
 
+**You only need to install it once: the app updates itself.** It checks for a newer version each time it starts, downloads it in the background and installs it when you close the app.
+
 ## Using it
 
 Enter a source folder and press Enter, or click **Open**, which does the same and also rescans the folder that's open. The ↑ button after **Browse** (or Alt+Up) opens the folder one level up. Files show up while the scan runs, sorted like Explorer, one folder at a time with subfolders after it. Untick **Subfolders** at the bottom to show only the folder's own files.
