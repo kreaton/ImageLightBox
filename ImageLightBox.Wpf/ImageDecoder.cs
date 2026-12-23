@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using ImageLightBox.Core;
 using ImageMagick;
 
 namespace ImageLightBox.Wpf;
@@ -27,12 +28,9 @@ internal static class ImageDecoder
         return DecodeWithMagick(path, maxSide);
     }
 
-    private static FileStream OpenShared(string path) =>
-        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-
     private static BitmapSource DecodeWithWic(string path, int maxSide)
     {
-        using var stream = OpenShared(path);
+        using var stream = SharedFile.OpenRead(path);
 
         var frame = BitmapFrame.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
         var (width, height) = (frame.PixelWidth, frame.PixelHeight);
@@ -101,7 +99,7 @@ internal static class ImageDecoder
 
     private static BitmapSource DecodeWithMagick(string path, int maxSide)
     {
-        using var stream = OpenShared(path);
+        using var stream = SharedFile.OpenRead(path);
         using var image = new MagickImage(stream);
 
         image.AutoOrient();

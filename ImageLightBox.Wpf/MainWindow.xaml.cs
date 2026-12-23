@@ -10,8 +10,6 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ImageLightBox.Core;
 using Microsoft.Win32;
-using Velopack;
-using Velopack.Sources;
 
 namespace ImageLightBox.Wpf;
 
@@ -19,30 +17,12 @@ public partial class MainWindow : Window
 {
     private const int WheelNotch = 120;
 
-    // Public GitHub repo whose releases BuildRelease.ps1 uploads to
-    internal const string RepoUrl = "https://github.com/kreaton/ImageLightBox";
-
-    private readonly UpdateManager _updateManager = new(new GithubSource(RepoUrl, accessToken: null, prerelease: false));
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly ThumbnailLoader _loader;
-    // The files in the order they're shown. The grid's cells are the slots: these files, with a
-    // header before each group when grouping. Pages count slots, selection counts files.
-    private readonly List<string> _files = [];
+    // The files with their order, selection and check results. The grid's cells are its slots: the
+    // files, with a header before each group when grouping. Pages count slots, selection counts files.
+    private readonly FileList _files = new();
     private readonly ObservableCollection<object> _tiles = [];
-    private readonly Dictionary<string, int> _scanIndex = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, DateTime> _modified = new(StringComparer.OrdinalIgnoreCase);
-    private Dictionary<string, DateTime> _orderDates = new(StringComparer.OrdinalIgnoreCase);
-    private List<FileGroup> _groups = [];
-    private List<int> _slots = [];
-    private int[] _slotOf = [];
-    private bool _slotsDirty = true;
-    private GroupBy _groupBy;
-    private SortOrder _sort;
-
-    // What the background checks found, and the files that left the list while they ran.
-    private readonly Dictionary<string, FileCheck> _checks = new(StringComparer.OrdinalIgnoreCase);
-    private readonly DuplicateIndex _duplicates = new();
-    private readonly HashSet<string> _gone = new(StringComparer.OrdinalIgnoreCase);
     private bool _checksDone;
     private int _cloudOnly; // Files the checks left alone, as reading them would download them.
 
@@ -58,11 +38,6 @@ public partial class MainWindow : Window
     private GridSize _grid = new(2, 2);
     private int _decodeSize = 512;
     private int _page;
-    private int _selected = -1;
-    // The multi-selection, by path so that it survives sorting and paging. Delete, move and
-    // copy act on it when it isn't empty; everything else acts on the selected file.
-    private readonly HashSet<string> _marked = new(StringComparer.OrdinalIgnoreCase);
-    private string? _anchor; // Where a Shift+click range starts, by path for the same reason.
     private int _exifRequest;
     private int _wheelDelta;
     private bool _acting;
@@ -104,13 +79,16 @@ public partial class MainWindow : Window
         _map?.CloseForGood();
     }
 
+    /// <summary>The index of the selected file, or -1.</summary>
+    private int Selected => _files.Selected;
+
     private static int TagOf(ComboBoxItem item) => int.Parse((string)item.Tag);
 
     // ---- Scanning ----
 
     private async Task ScanAsync()
     {
-        var root = SourceBox.Text.Trim().Trim('"');
+        var root = TypedFolder;
         if (!Directory.Exists(root))
         {
             SetStatus($"Folder not found: {root}");
@@ -122,18 +100,9 @@ public partial class MainWindow : Window
 
         _settings.SourceFolder = root;
         UpdateFavoriteStar();
-        _files.Clear();
-        _scanIndex.Clear();
-        _modified.Clear();
-        _orderDates.Clear();
-        _slotsDirty = true;
-        _checks.Clear();
-        _duplicates.Clear();
-        _gone.Clear();
+        _files.Clear(root);
         _checksDone = false;
         _cloudOnly = 0;
-        _marked.Clear();
-        _anchor = null;
         UpdateCheckSummary("");
         _page = 0;
         Select(-1);
@@ -154,7 +123,7 @@ public partial class MainWindow : Window
                 {
                     if (imagesOnly && !FileKinds.IsImage(file))
                         continue;
-                    batch.Add((file, ModifiedOf(file)));
+                    batch.Add((file, ReadModified(file)));
                     if (batch.Count >= 500 || sinceFlush.ElapsedMilliseconds >= 100)
                     {
                         AddBatch(batch, scan, noun);
@@ -175,7 +144,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Metadata only, which never downloads a file that is in the cloud.</summary>
-    private static DateTime ModifiedOf(string path)
+    private static DateTime ReadModified(string path)
     {
         try
         {
@@ -194,11 +163,8 @@ public partial class MainWindow : Window
         if (GroupBox.SelectedItem is not ComboBoxItem { Tag: string tag } || !Enum.TryParse<GroupBy>(tag, out var by))
             return;
         _settings.GroupBy = by;
-        if (by == _groupBy)
-            return;
-
-        _groupBy = by;
-        ApplyOrder();
+        if (by != _files.GroupBy)
+            ApplyOrder(by, _files.Sort);
     }
 
     // ---- Sorting: by name, or by file date either way, within each group ----
@@ -208,117 +174,32 @@ public partial class MainWindow : Window
         if (SortBox.SelectedItem is not ComboBoxItem { Tag: string tag } || !Enum.TryParse<SortOrder>(tag, out var sort))
             return;
         _settings.Sort = sort;
-        if (sort == _sort)
-            return;
-
-        _sort = sort;
-        ApplyOrder();
+        if (sort != _files.Sort)
+            ApplyOrder(_files.GroupBy, sort);
     }
 
     /// <summary>Puts the files in the new order and shows the page the selected one is on, or the first.</summary>
-    private void ApplyOrder()
+    private void ApplyOrder(GroupBy groupBy, SortOrder sort)
     {
-        Reorder();
-        _page = _selected >= 0 ? PageOfFile(_selected) : 0;
+        _files.SetOrder(groupBy, sort);
+        _page = Selected >= 0 ? PageOfFile(Selected) : 0;
         ShowPage();
         if (IsLoaded)
             ThumbHost.Focus();
     }
 
-    /// <summary>The file's modified date, as read by the scan: what the thumbnails show and the sort goes by.</summary>
-    private DateTime FileDateOf(string path) => _modified.TryGetValue(path, out var modified) ? modified : DateTime.MinValue;
+    private int PageOfFile(int file) => GridLayout.PageOf(_files.SlotOf(file), _grid.Count);
 
-    /// <summary>Whether the order can change as the scan adds files, so each batch must be put in place.</summary>
-    private bool OrderNeedsSorting => _groupBy == GroupBy.Month || _sort != SortOrder.Name;
-
-    /// <summary>
-    /// The date a file is grouped by: when it was taken if the checks have read that, or else
-    /// when it was last modified.
-    /// </summary>
-    private DateTime DateOf(string path) =>
-        _checks.TryGetValue(path, out var check) && check.Taken is { } taken ? taken.LocalDateTime
-        : _modified.TryGetValue(path, out var modified) ? modified
-        : DateTime.MinValue;
-
-    /// <summary>
-    /// Puts the files in the grouping's and the sort's order, keeping the selected one selected. The
-    /// dates are kept as they were grouped by, so that a date read later can't split a month in two.
-    /// </summary>
-    private void Reorder()
-    {
-        var keep = _selected >= 0 ? _files[_selected] : null;
-        var scanOrder = _files.OrderBy(f => _scanIndex.GetValueOrDefault(f, int.MaxValue)).ToList();
-        var ordered = Grouping.Order(scanOrder, _groupBy, _sort, DateOf, FileDateOf);
-        _orderDates = _groupBy == GroupBy.Month
-            ? ordered.ToDictionary(f => f, DateOf, StringComparer.OrdinalIgnoreCase)
-            : new(StringComparer.OrdinalIgnoreCase);
-
-        _files.Clear();
-        _files.AddRange(ordered);
-        _selected = keep is null ? -1 : _files.IndexOf(keep);
-        _slotsDirty = true;
-    }
-
-    private DateTime GroupDateOf(string path) => _orderDates.TryGetValue(path, out var date) ? date : DateOf(path);
-
-    private List<int> Slots
-    {
-        get
-        {
-            if (_slotsDirty)
-            {
-                _groups = Grouping.Groups(_files, _groupBy, GroupDateOf, _settings.SourceFolder ?? "");
-                _slots = Grouping.Slots(_groups, _files.Count);
-                _slotOf = new int[_files.Count];
-                for (var s = 0; s < _slots.Count; s++)
-                    if (_slots[s] >= 0)
-                        _slotOf[_slots[s]] = s;
-                _slotsDirty = false;
-            }
-            return _slots;
-        }
-    }
-
-    private int SlotOf(int file)
-    {
-        _ = Slots; // Brings the map up to date.
-        return _slotOf[file];
-    }
-
-    private int PageOfFile(int file) => GridLayout.PageOf(SlotOf(file), _grid.Count);
-
-    private int PageCount => GridLayout.PageCount(Slots.Count, _grid.Count);
+    private int PageCount => GridLayout.PageCount(_files.Slots.Count, _grid.Count);
 
     /// <summary>The files on a page, leaving out the group headers. In order, and next to each other.</summary>
     private IEnumerable<int> FilesOnPage(int page)
     {
-        var slots = Slots;
+        var slots = _files.Slots;
         var start = page * _grid.Count;
         for (var s = Math.Max(start, 0); s < Math.Min(start + _grid.Count, slots.Count); s++)
             if (slots[s] >= 0)
                 yield return slots[s];
-    }
-
-    /// <summary>A rename keeps everything the list knows about the file.</summary>
-    private void RenameInLists(string from, string to)
-    {
-        if (_files.FindIndex(f => string.Equals(f, from, StringComparison.OrdinalIgnoreCase)) is var at && at >= 0)
-            _files[at] = to;
-        if (_scanIndex.Remove(from, out var index))
-            _scanIndex[to] = index;
-        if (_modified.Remove(from, out var modified))
-            _modified[to] = modified;
-        if (_orderDates.Remove(from, out var date))
-            _orderDates[to] = date;
-        if (_marked.Remove(from))
-            _marked.Add(to);
-        if (string.Equals(_anchor, from, StringComparison.OrdinalIgnoreCase))
-            _anchor = to;
-        // A check still running on the old name has nothing to say any more. The new name is here,
-        // also when it was used before or differs only in case.
-        _gone.Add(from);
-        _gone.Remove(to);
-        _slotsDirty = true;
     }
 
     // ---- Copy link ----
@@ -328,9 +209,8 @@ public partial class MainWindow : Window
     /// <summary>The full path, which pastes as a link in mail, chat and documents, and into any Open box.</summary>
     private void CopyLink()
     {
-        if (_selected < 0)
+        if (_files.SelectedPath is not { } path)
             return;
-        var path = _files[_selected];
         try
         {
             Clipboard.SetText(path);
@@ -352,9 +232,8 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task CopyImageAsync()
     {
-        if (_selected < 0)
+        if (_files.SelectedPath is not { } path)
             return;
-        var path = _files[_selected];
         var name = Path.GetFileName(path);
         if (!FileKinds.IsImage(path))
         {
@@ -415,15 +294,13 @@ public partial class MainWindow : Window
             var touchedSelected = false;
             while (found.TryDequeue(out var check))
             {
-                if (_gone.Contains(check.Path))
-                    continue;
-                _checks[check.Path] = check;
-                touchedSelected |= _selected >= 0 && _files[_selected] == check.Path;
+                if (_files.AddCheck(check))
+                    touchedSelected |= string.Equals(_files.SelectedPath, check.Path, StringComparison.OrdinalIgnoreCase);
             }
             RefreshTileChecks();
             UpdateCheckSummary($"Checking files... {done:N0} of {files.Length:N0}");
             if (touchedSelected)
-                _ = LoadExifAsync(_selected);
+                _ = LoadExifAsync(Selected);
         }
 
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -454,26 +331,26 @@ public partial class MainWindow : Window
             _cloudOnly = cloudOnly;
 
             UpdateCheckSummary("Looking for duplicates...");
-            var sizes = _checks.Values.Select(c => (c.Path, c.Length)).ToList();
+            var sizes = _files.Checks.Select(c => (c.Path, c.Length)).ToList();
             var groups = await Task.Run(() => DuplicateFinder.Find(sizes, scan.Token), scan.Token);
             if (scan != _scan)
                 return;
 
             foreach (var group in groups)
-                _duplicates.Add(group.Where(p => !_gone.Contains(p)));
+                _files.AddDuplicates(group);
             _checksDone = true;
 
             // Now that the dates taken are known, by month goes by those.
-            if (_groupBy == GroupBy.Month)
+            if (_files.GroupBy == GroupBy.Month)
             {
-                Reorder();
-                _page = _selected >= 0 ? PageOfFile(_selected) : _page;
+                _files.Reorder();
+                _page = Selected >= 0 ? PageOfFile(Selected) : _page;
                 ShowPage();
             }
             RefreshTileChecks();
             UpdateCheckSummary();
-            if (_selected >= 0 && _duplicates.IsDuplicate(_files[_selected]))
-                _ = LoadExifAsync(_selected);
+            if (_files.SelectedPath is { } selected && _files.IsDuplicate(selected))
+                _ = LoadExifAsync(Selected);
         }
         catch (OperationCanceledException)
         {
@@ -493,12 +370,12 @@ public partial class MainWindow : Window
 
     private void ApplyChecks(Tile tile)
     {
-        var others = _duplicates.OthersOf(tile.Path);
+        var others = _files.DuplicatesOf(tile.Path);
         tile.DuplicateTip = others.Count == 0
             ? null
             : "Duplicate: exactly the same content as\n" + string.Join("\n", others.Take(8)) + (others.Count > 8 ? $"\n...and {others.Count - 8} more" : "");
 
-        _checks.TryGetValue(tile.Path, out var check);
+        var check = _files.CheckOf(tile.Path);
         if (check?.WrongExtension is { } actual)
         {
             tile.ExtensionTip = $"Wrong extension: this is really a {actual.Name} file.\nIts name should end in {actual.PreferredExtension}.";
@@ -510,8 +387,7 @@ public partial class MainWindow : Window
             tile.FixExtensionLabel = "Fix the extension";
         }
 
-        if (check is not null)
-            tile.SetFileDate(check.ModifiedUtc.ToLocalTime());
+        tile.SetFileDate(_files.ModifiedOf(tile.Path));
 
         tile.DateTip = check is { DateDiffers: true, Taken: { } taken }
             ? $"The file date differs from the date taken.\nTaken: {taken.LocalDateTime:g}\nFile modified: {check.ModifiedUtc.ToLocalTime():g}"
@@ -522,9 +398,9 @@ public partial class MainWindow : Window
     private IEnumerable<ExifEntry> ProblemEntries(string path)
     {
         const string section = "Problems";
-        foreach (var other in _duplicates.OthersOf(path))
+        foreach (var other in _files.DuplicatesOf(path))
             yield return new(section, "Duplicate of", other);
-        if (!_checks.TryGetValue(path, out var check))
+        if (_files.CheckOf(path) is not { } check)
             yield break;
         if (check.WrongExtension is { } actual)
             yield return new(section, "Wrong extension", $"Really a {actual.Name} file, so it should be named {check.FixedName}");
@@ -536,8 +412,8 @@ public partial class MainWindow : Window
     /// <summary>Progress while checking, the totals after.</summary>
     private void UpdateCheckSummary(string? progress = null)
     {
-        var dates = _checks.Values.Count(c => c.DateDiffers);
-        var extensions = _checks.Values.Count(c => c.WrongExtension is not null);
+        var dates = _files.Checks.Count(c => c.DateDiffers);
+        var extensions = _files.Checks.Count(c => c.WrongExtension is not null);
         SyncDatesButton.IsEnabled = dates > 0;
         SyncDatesText.Text = dates > 0 ? $"Update all dates ({dates:N0})" : "Update all dates";
         FixExtensionsButton.IsEnabled = extensions > 0;
@@ -550,8 +426,8 @@ public partial class MainWindow : Window
         }
 
         var parts = new List<string>();
-        if (_duplicates.Count > 0)
-            parts.Add(_duplicates.Count == 1 ? "1 duplicate (D)" : $"{_duplicates.Count:N0} duplicates (D)");
+        if (_files.DuplicateCount > 0)
+            parts.Add(_files.DuplicateCount == 1 ? "1 duplicate (D)" : $"{_files.DuplicateCount:N0} duplicates (D)");
         if (extensions > 0)
             parts.Add(extensions == 1 ? "1 wrong extension (E)" : $"{extensions:N0} wrong extensions (E)");
         if (dates > 0)
@@ -562,15 +438,17 @@ public partial class MainWindow : Window
         CheckText.Text = text;
     }
 
-    private void OnSyncDate(object sender, RoutedEventArgs e)
+    private void OnSyncDate(object sender, RoutedEventArgs e) => SyncDate();
+
+    private void SyncDate()
     {
-        if (_selected >= 0 && _checks.TryGetValue(_files[_selected], out var check) && check.DateDiffers)
-            _ = SyncDatesAsync([check.Path]);
+        if (_files.SelectedPath is { } path && _files.CheckOf(path) is { DateDiffers: true })
+            _ = SyncDatesAsync([path]);
     }
 
     private void OnSyncAllDates(object sender, RoutedEventArgs e)
     {
-        var paths = _checks.Values.Where(c => c.DateDiffers).Select(c => c.Path).ToList();
+        var paths = _files.Checks.Where(c => c.DateDiffers).Select(c => c.Path).ToList();
         if (paths.Count == 0)
             return;
         var files = paths.Count == 1 ? "1 file" : $"{paths.Count:N0} files";
@@ -588,60 +466,28 @@ public partial class MainWindow : Window
     {
         if (_acting)
             return;
-        var work = _checks.Values.Where(c => c.FixedName is not null).Select(c => (c.Path, Name: c.FixedName!)).ToList();
-        if (work.Count == 0)
+        var names = _files.Checks.Where(c => c.FixedName is not null).ToDictionary(c => c.Path, c => c.FixedName!);
+        if (names.Count == 0)
             return;
 
-        var list = string.Join("\n", work.Take(15).Select(w => $"{Path.GetFileName(w.Path)}  →  {w.Name}"))
-            + (work.Count > 15 ? $"\n...and {work.Count - 15} more" : "");
-        var files = work.Count == 1 ? "1 file" : $"{work.Count:N0} files";
-        if (!Confirm($"Rename {files} to the extension that fits their content?\n\n{list}", "Update all extensions"))
+        var list = Lines(names.Select(n => $"{Path.GetFileName(n.Key)}  →  {n.Value}").ToList());
+        if (!Confirm($"Rename {FilesText(names.Count)} to the extension that fits their content?\n\n{list}", "Update all extensions"))
             return;
 
-        _acting = true;
-        try
+        await RunBatchAsync([.. names.Keys], "Renaming", path => (From: path, To: FileActions.Rename(path, names[path])), renamed =>
         {
-            var (renamed, failures) = await Task.Run(() =>
-            {
-                var renamed = new List<(string From, string To)>();
-                var failures = new List<string>();
-                foreach (var (path, name) in work)
-                {
-                    try
-                    {
-                        renamed.Add((path, FileActions.Rename(path, name)));
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    {
-                        failures.Add($"{Path.GetFileName(path)}: {ex.Message}");
-                    }
-                }
-                return (renamed, failures);
-            });
-
             // Renamed in place, so every file keeps its position and the selection stays put.
             foreach (var (from, to) in renamed)
             {
-                RenameInLists(from, to);
+                _files.Rename(from, to);
                 _loader.Forget(from);
-                if (_checks.Remove(from, out var check))
-                    _checks[to] = check with { Path = to };
-                _duplicates.Rename(from, to);
             }
             UpdateCheckSummary();
             ShowPage();
-            if (_selected >= 0)
-                Select(_selected);
-
-            SetStatus($"Fixed the extension of {renamed.Count:N0} file{(renamed.Count == 1 ? "" : "s")}"
-                + (failures.Count > 0 ? $", {failures.Count:N0} failed" : ""));
-            if (failures.Count > 0)
-                MessageBox.Show(ActiveOwner, string.Join("\n", failures.Take(15)), "Some files couldn't be renamed", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        finally
-        {
-            _acting = false;
-        }
+            if (Selected >= 0)
+                Select(Selected);
+            return $"Fixed the extension of {FilesText(renamed.Count)}";
+        });
     }
 
     /// <summary>Sets each file's dates to when it was taken, then looks at it again so the tag goes.</summary>
@@ -650,55 +496,29 @@ public partial class MainWindow : Window
         if (_acting)
             return;
 
-        var work = paths
-            .Select(p => _checks.TryGetValue(p, out var c) && c.Taken is { } taken ? (Path: p, Taken: taken) : default)
-            .Where(w => w.Path is not null)
-            .ToList();
-        if (work.Count == 0)
+        var taken = new Dictionary<string, DateTimeOffset>();
+        foreach (var path in paths)
+            if (_files.CheckOf(path)?.Taken is { } date)
+                taken[path] = date;
+        if (taken.Count == 0)
             return;
 
-        _acting = true;
-        try
+        await RunBatchAsync([.. taken.Keys], "Updating date", path =>
         {
-            var (updated, failures) = await Task.Run(() =>
-            {
-                var updated = new List<FileCheck>();
-                var failures = new List<string>();
-                foreach (var (path, taken) in work)
-                {
-                    try
-                    {
-                        FileChecker.SyncDate(path, taken);
-                        updated.Add(FileChecker.Check(path));
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    {
-                        failures.Add($"{Path.GetFileName(path)}: {ex.Message}");
-                    }
-                }
-                return (updated, failures);
-            });
-
-            foreach (var check in updated.Where(c => !_gone.Contains(c.Path)))
-            {
-                _checks[check.Path] = check;
-                _modified[check.Path] = check.ModifiedUtc.ToLocalTime(); // so the next sort uses the new date
-            }
+            FileChecker.SyncDate(path, taken[path]);
+            return FileChecker.Check(path);
+        }, updated =>
+        {
+            foreach (var check in updated)
+                _files.AddCheck(check);
             RefreshTileChecks();
             UpdateCheckSummary();
-            if (_selected >= 0)
-                _ = LoadExifAsync(_selected);
-
-            SetStatus(work.Count == 1 && failures.Count == 0
-                ? $"Set the date of {Path.GetFileName(work[0].Path)} to {work[0].Taken.LocalDateTime:g}, when it was taken"
-                : $"Synced the dates of {updated.Count:N0} files" + (failures.Count > 0 ? $", {failures.Count:N0} failed" : ""));
-            if (failures.Count > 0)
-                MessageBox.Show(ActiveOwner, string.Join("\n", failures.Take(15)), "Some dates couldn't be set", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        finally
-        {
-            _acting = false;
-        }
+            if (Selected >= 0)
+                _ = LoadExifAsync(Selected);
+            return taken.Count == 1 && updated.Count == 1
+                ? $"Set the date of {Path.GetFileName(updated[0].Path)} to {taken.Values.First().LocalDateTime:g}, when it was taken"
+                : $"Synced the dates of {FilesText(updated.Count)}";
+        });
     }
 
     private void OnKeepThis(object sender, RoutedEventArgs e) => _ = KeepThisAsync();
@@ -709,71 +529,35 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task KeepThisAsync()
     {
-        if (_selected < 0 || _acting)
+        if (_files.SelectedPath is not { } keep || _acting)
             return;
 
-        var keep = _files[_selected];
-        var others = _duplicates.OthersOf(keep).ToList();
+        var others = _files.DuplicatesOf(keep);
         if (others.Count == 0)
             return;
 
-        var list = string.Join("\n", others.Take(15)) + (others.Count > 15 ? $"\n...and {others.Count - 15} more" : "");
         var copies = others.Count == 1 ? "its duplicate" : $"its {others.Count} duplicates";
-        if (!Confirm($"Keep \"{Path.GetFileName(keep)}\" and move {copies} to the Recycle Bin?\n\n{list}", "Delete duplicates"))
+        if (!Confirm($"Keep \"{Path.GetFileName(keep)}\" and move {copies} to the Recycle Bin?\n\n{Lines(others)}", "Delete duplicates"))
             return;
 
-        _acting = true;
-        try
+        // With their folders, as copies often share a name.
+        await RunBatchAsync(others, "Deleting", Recycle, deleted =>
         {
-            var (deleted, failures) = await Task.Run(() =>
-            {
-                var deleted = new List<string>();
-                var failures = new List<string>();
-                foreach (var path in others)
-                {
-                    try
-                    {
-                        FileActions.Recycle(path);
-                        deleted.Add(path);
-                    }
-                    catch (FileNotFoundException)
-                    {
-                        deleted.Add(path); // Already gone, which is what was wanted.
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
-                    {
-                        failures.Add($"{path}: {ex.Message}");
-                    }
-                }
-                return (deleted, failures);
-            });
-
-            foreach (var path in deleted)
-                ForgetFile(path);
-            UpdateCheckSummary();
-
-            // The kept file has moved up if copies before it went.
-            _selected = _files.IndexOf(keep);
-            if (_selected >= 0)
-                _page = PageOfFile(_selected);
-            ShowPage();
-            Select(_selected);
-
-            SetStatus($"Kept {Path.GetFileName(keep)} and deleted {deleted.Count:N0} duplicate{(deleted.Count == 1 ? "" : "s")} (they're in the Recycle Bin)"
-                + (failures.Count > 0 ? $", {failures.Count:N0} failed" : ""));
-            if (failures.Count > 0)
-                MessageBox.Show(ActiveOwner, string.Join("\n", failures.Take(15)), "Some duplicates couldn't be deleted", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        finally
-        {
-            _acting = false;
-        }
+            // The kept file moves up if copies before it go.
+            Forget(deleted);
+            ShowSelected();
+            if (deleted.Count == 0)
+                return $"Kept {Path.GetFileName(keep)}";
+            return $"Kept {Path.GetFileName(keep)} and deleted {(deleted.Count == 1 ? "1 duplicate" : $"{deleted.Count:N0} duplicates")} (in the Recycle Bin)";
+        }, nameOf: path => path);
     }
 
-    private void OnFixExtension(object sender, RoutedEventArgs e)
+    private void OnFixExtension(object sender, RoutedEventArgs e) => FixExtension();
+
+    private void FixExtension()
     {
-        if (_selected >= 0 && _checks.TryGetValue(_files[_selected], out var check) && check.FixedName is { } name)
-            _ = RenameToAsync(_files[_selected], name);
+        if (_files.SelectedPath is { } path && _files.CheckOf(path)?.FixedName is { } name)
+            _ = RenameToAsync(path, name);
     }
 
     private void AddBatch(List<(string Path, DateTime Modified)> batch, CancellationTokenSource scan, string noun)
@@ -785,21 +569,10 @@ public partial class MainWindow : Window
             if (scan != _scan)
                 return;
 
-            foreach (var (path, modified) in files)
-            {
-                _scanIndex[path] = _scanIndex.Count;
-                _modified[path] = modified;
-                _files.Add(path);
-            }
-            _slotsDirty = true;
+            _files.Add(files);
 
             // Sorted by date or month, a new file can go anywhere, so the first page changes while the scan runs.
-            if (OrderNeedsSorting)
-            {
-                Reorder();
-                ShowPage();
-            }
-            else if (_tiles.Count < _grid.Count)
+            if (_files.OrderNeedsSorting || _tiles.Count < _grid.Count)
                 ShowPage();
             else
                 UpdatePager();
@@ -842,7 +615,7 @@ public partial class MainWindow : Window
         if (grid == _grid && decodeSize == _decodeSize)
             return;
 
-        var anchor = _selected >= 0 ? SlotOf(_selected) : _page * _grid.Count;
+        var anchor = Selected >= 0 ? _files.SlotOf(Selected) : _page * _grid.Count;
         _grid = grid;
         _decodeSize = decodeSize;
         _page = GridLayout.PageOf(anchor, grid.Count);
@@ -857,7 +630,7 @@ public partial class MainWindow : Window
     private void ShowPage()
     {
         var pageSize = _grid.Count;
-        var slots = Slots;
+        var slots = _files.Slots;
         _page = Math.Clamp(_page, 0, PageCount - 1);
 
         _tiles.Clear();
@@ -866,16 +639,15 @@ public partial class MainWindow : Window
         {
             if (slots[s] < 0)
             {
-                var group = _groups[~slots[s]];
-                var folder = _groupBy == GroupBy.Folder ? Path.GetDirectoryName(_files[group.Start]) : null;
-                _tiles.Add(new GroupHeader(group.Title, group.Count, _groupBy, folder));
+                var group = _files.Groups[~slots[s]];
+                var folder = _files.GroupBy == GroupBy.Folder ? Path.GetDirectoryName(_files[group.Start]) : null;
+                _tiles.Add(new GroupHeader(group.Title, group.Count, _files.GroupBy, folder));
                 continue;
             }
 
             var i = slots[s];
             var image = _loader.GetBest(_files[i], _decodeSize, out var failed);
-            var tile = new Tile(i, _files[i], CloudFile.IsCloudOnly(_files[i])) { Image = image, Failed = failed, IsSelected = i == _selected, IsMarked = _marked.Contains(_files[i]), HasLocation = i == _selected && _location is not null };
-            tile.SetFileDate(ModifiedOf(_files[i]));
+            var tile = new Tile(i, _files[i], CloudFile.IsCloudOnly(_files[i])) { Image = image, Failed = failed, IsSelected = i == Selected, IsMarked = _files.IsMarked(_files[i]), HasLocation = i == Selected && _location is not null };
             ApplyChecks(tile);
             _tiles.Add(tile);
         }
@@ -890,7 +662,7 @@ public partial class MainWindow : Window
         var onPage = FilesOnPage(_page).ToList();
         var range = onPage.Count == 0 ? "" : $"{onPage[0] + 1:N0}–{onPage[^1] + 1:N0} of {_files.Count:N0}  ·  ";
 
-        var marked = _marked.Count == 0 ? "" : $"  ·  {_marked.Count:N0} selected";
+        var marked = _files.MarkedCount == 0 ? "" : $"  ·  {_files.MarkedCount:N0} selected";
         PageText.Text = _files.Count == 0 ? "" : $"{range}Page {_page + 1:N0} of {pages:N0}{marked}";
         PageUpButton.IsEnabled = _page > 0;
         PageDownButton.IsEnabled = _page < pages - 1;
@@ -905,7 +677,7 @@ public partial class MainWindow : Window
     {
         if (_fullScreen is { } fullScreen)
         {
-            var requests = new[] { _selected, _selected + 1, _selected - 1, _selected + 2 }
+            var requests = new[] { Selected, Selected + 1, Selected - 1, Selected + 2 }
                 .Where(i => i >= 0 && i < _files.Count && FileKinds.HasPicture(_files[i]))
                 .Select(i => new ImageRequest(_files[i], fullScreen.DecodeSize));
             _loader.Request(requests);
@@ -953,7 +725,7 @@ public partial class MainWindow : Window
 
     private void Select(int index)
     {
-        _selected = index;
+        _files.Selected = index;
 
         if (index >= 0 && PageOfFile(index) != _page)
         {
@@ -1005,7 +777,7 @@ public partial class MainWindow : Window
     {
         _location = location;
         foreach (var tile in _tiles.OfType<Tile>())
-            tile.HasLocation = tile.Index == _selected && location is not null;
+            tile.HasLocation = tile.Index == Selected && location is not null;
     }
 
     private void OnTileLeftDown(object sender, MouseButtonEventArgs e)
@@ -1018,7 +790,7 @@ public partial class MainWindow : Window
         {
             // Either a Shift+click or the start of a move. The range is selected only when the button
             // comes up without a drag, or else dragging one file would take the whole range along.
-            _drag.Press(_marked.Contains(tile.Path) ? MarkedPaths() : [tile.Path], e, this);
+            _drag.Press(_files.IsMarked(tile.Path) ? _files.MarkedPaths() : [tile.Path], e, this);
             return;
         }
         if (modifiers.HasFlag(ModifierKeys.Shift))
@@ -1029,20 +801,20 @@ public partial class MainWindow : Window
         if (modifiers.HasFlag(ModifierKeys.Control))
         {
             // Ctrl+click adds to or takes from the selection, starting with the file already selected.
-            if (_marked.Count == 0 && _selected >= 0 && _selected != tile.Index)
-                _marked.Add(_files[_selected]);
+            if (_files.MarkedCount == 0 && Selected >= 0 && Selected != tile.Index)
+                _files.Mark(Selected);
             ToggleMark(tile.Index);
-            _anchor = tile.Path;
+            _files.SetAnchor(tile.Index);
             Select(tile.Index);
             return;
         }
 
         // A plain click on one of several selected files keeps them, so that they can be dragged out together.
-        if (!_marked.Contains(tile.Path))
+        if (!_files.IsMarked(tile.Path))
             ClearMarks();
-        _anchor = tile.Path;
+        _files.SetAnchor(tile.Index);
         Select(tile.Index);
-        _drag.Press(_marked.Count > 0 ? MarkedPaths() : [tile.Path], e, this);
+        _drag.Press(_files.MarkedCount > 0 ? _files.MarkedPaths() : [tile.Path], e, this);
         if (e.ClickCount == 2)
             OpenFullScreen();
     }
@@ -1050,13 +822,7 @@ public partial class MainWindow : Window
     /// <summary>Shift+click selects the range from the last click; with Ctrl it adds to what's selected.</summary>
     private void SelectRangeTo(int index, bool add)
     {
-        var from = _anchor is null ? -1 : _files.IndexOf(_anchor);
-        if (from < 0)
-            from = Math.Max(_selected, 0);
-        if (!add)
-            _marked.Clear();
-        for (var i = Math.Min(from, index); i <= Math.Max(from, index); i++)
-            _marked.Add(_files[i]);
+        _files.MarkRangeTo(index, add);
         Select(index);
         UpdateMarks();
     }
@@ -1076,8 +842,8 @@ public partial class MainWindow : Window
                 SelectRangeTo(clicked.Index, add: false);
             return;
         }
-        if (wasPressed && Keyboard.Modifiers == ModifierKeys.None && _marked.Count > 0
-            && ((FrameworkElement)sender).DataContext is Tile tile && _marked.Contains(tile.Path))
+        if (wasPressed && Keyboard.Modifiers == ModifierKeys.None && _files.MarkedCount > 0
+            && ((FrameworkElement)sender).DataContext is Tile tile && _files.IsMarked(tile.Path))
             ClearMarks();
     }
 
@@ -1087,9 +853,9 @@ public partial class MainWindow : Window
     {
         ThumbHost.Focus();
         var tile = (Tile)((FrameworkElement)sender).DataContext;
-        if (!_marked.Contains(tile.Path))
+        if (!_files.IsMarked(tile.Path))
             ClearMarks();
-        _anchor = tile.Path;
+        _files.SetAnchor(tile.Index);
         Select(tile.Index);
     }
 
@@ -1114,46 +880,49 @@ public partial class MainWindow : Window
 
     // ---- Multi-selection ----
 
-    /// <summary>The selected files in the order they're shown.</summary>
-    private List<string> MarkedPaths() => _files.Where(_marked.Contains).ToList();
-
     /// <summary>
     /// What delete, move and copy act on: the multi-selection, or else the selected file.
     /// Full screen always acts on the file it shows.
     /// </summary>
     private List<string> ActionTargets() =>
-        _fullScreen is null && _marked.Count > 0 ? MarkedPaths()
-        : _selected >= 0 ? [_files[_selected]]
+        _fullScreen is null && _files.MarkedCount > 0 ? _files.MarkedPaths()
+        : Selected >= 0 ? [_files[Selected]]
         : [];
 
     private void ToggleMark(int index)
     {
-        if (index < 0)
-            return;
-        if (!_marked.Remove(_files[index]))
-            _marked.Add(_files[index]);
+        _files.ToggleMark(index);
         UpdateMarks();
+    }
+
+    /// <summary>Space: like a Ctrl+click on the selected file.</summary>
+    private void ToggleSelected()
+    {
+        if (Selected < 0)
+            return;
+        ToggleMark(Selected);
+        _files.SetAnchor(Selected);
     }
 
     private void MarkAll()
     {
-        _marked.UnionWith(_files);
+        _files.MarkAll();
         UpdateMarks();
         SetStatus($"Selected all {_files.Count:N0} files: Delete, M or C acts on all of them, Esc unselects");
     }
 
     private void ClearMarks()
     {
-        if (_marked.Count == 0)
+        if (_files.MarkedCount == 0)
             return;
-        _marked.Clear();
+        _files.ClearMarks();
         UpdateMarks();
     }
 
     private void UpdateMarks()
     {
         foreach (var tile in _tiles.OfType<Tile>())
-            tile.IsMarked = _marked.Contains(tile.Path);
+            tile.IsMarked = _files.IsMarked(tile.Path);
         UpdatePager();
     }
 
@@ -1177,19 +946,15 @@ public partial class MainWindow : Window
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        // No shortcuts underneath the About card. F1 toggles it.
-        if (AboutOverlay.Visibility == Visibility.Visible)
+        // No shortcuts underneath a card.
+        if (AboutPanel.IsVisible)
         {
-            if (e.Key is Key.Escape or Key.F1)
-            {
-                CloseAbout();
-                e.Handled = true;
-            }
+            AboutPanel.HandleKey(e);
             return;
         }
-        if (FavoritesOverlay.Visibility == Visibility.Visible)
+        if (FavoritesPanel.IsVisible)
         {
-            HandleFavoritesKey(e);
+            FavoritesPanel.HandleKey(e);
             return;
         }
         if (e.Key == Key.F1 && Keyboard.Modifiers == ModifierKeys.None)
@@ -1272,9 +1037,9 @@ public partial class MainWindow : Window
             case Key.Right: Step(1); return true;
             case Key.Up: Step(-_grid.Columns); return true;
             case Key.Down: Step(_grid.Columns); return true;
-            case Key.Space when !isRepeat: ToggleMark(_selected); _anchor = _selected >= 0 ? _files[_selected] : null; return true;
+            case Key.Space when !isRepeat: ToggleSelected(); return true;
             case Key.Space: return true;
-            case Key.Escape when _marked.Count > 0: ClearMarks(); return true;
+            case Key.Escape when _files.MarkedCount > 0: ClearMarks(); return true;
             case Key.Escape: Select(-1); return true;
             default: return false;
         }
@@ -1290,10 +1055,10 @@ public partial class MainWindow : Window
             case Key.L: ShowMap(); break;
             case Key.F2: await RenameAsync(); break;
             case Key.K: await KeepThisAsync(); break;
-            case Key.X: OnFixExtension(this, new RoutedEventArgs()); break;
-            case Key.T: OnSyncDate(this, new RoutedEventArgs()); break;
-            case Key.O: OnOpenWithDefault(this, new RoutedEventArgs()); break;
-            case Key.E: OnShowInExplorer(this, new RoutedEventArgs()); break;
+            case Key.X: FixExtension(); break;
+            case Key.T: SyncDate(); break;
+            case Key.O: OpenWithDefault(); break;
+            case Key.E: ShowInExplorer(); break;
             case Key.G: DownloadSelected(); break;
             default: OpenFullScreen(); break;
         }
@@ -1303,7 +1068,7 @@ public partial class MainWindow : Window
     {
         if (_files.Count == 0)
             return;
-        if (_selected < 0)
+        if (Selected < 0)
         {
             if (FilesOnPage(_page).Select(i => (int?)i).FirstOrDefault() is { } first)
                 Select(first);
@@ -1312,9 +1077,9 @@ public partial class MainWindow : Window
 
         // Steps go by cells, so up and down keep the column past a group header. A header
         // can't be selected: the step goes on past it, or stays put at the very start.
-        var slots = Slots;
+        var slots = _files.Slots;
         var direction = delta < 0 ? -1 : 1;
-        var target = Math.Clamp(SlotOf(_selected) + delta, 0, slots.Count - 1);
+        var target = Math.Clamp(_files.SlotOf(Selected) + delta, 0, slots.Count - 1);
         while (target >= 0 && target < slots.Count && slots[target] < 0)
             target += direction;
         if (target >= 0 && target < slots.Count)
@@ -1337,6 +1102,9 @@ public partial class MainWindow : Window
             _ = ScanAsync();
     }
 
+    /// <summary>What the source box says, without the quotes that Copy as path in File Explorer puts around it.</summary>
+    private string TypedFolder => SourceBox.Text.Trim().Trim('"');
+
     private void OpenFolder(string folder)
     {
         SourceBox.Text = folder;
@@ -1346,7 +1114,7 @@ public partial class MainWindow : Window
     // The folder above the one in the source box, or null at the top of a drive.
     private string? ParentFolder()
     {
-        var path = SourceBox.Text.Trim().Trim('"');
+        var path = TypedFolder;
         if (path.Length == 0)
             return null;
         try
@@ -1383,13 +1151,10 @@ public partial class MainWindow : Window
     private void OnBrowse(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog { Title = "Choose the source folder" };
-        if (Directory.Exists(SourceBox.Text))
-            dialog.InitialDirectory = SourceBox.Text;
+        if (Directory.Exists(TypedFolder))
+            dialog.InitialDirectory = TypedFolder;
         if (dialog.ShowDialog(this) == true)
-        {
-            SourceBox.Text = dialog.FolderName;
-            _ = ScanAsync();
-        }
+            OpenFolder(dialog.FolderName);
     }
 
     // ---- Drag and drop a folder ----
@@ -1417,9 +1182,8 @@ public partial class MainWindow : Window
         e.Handled = true;
         if (FileDrag.IsActive || DroppedFolder(e) is not { } folder)
             return;
-        SourceBox.Text = folder;
         Activate();
-        _ = ScanAsync();
+        OpenFolder(folder);
     }
 
     // ---- Actions on the selected image ----
@@ -1444,7 +1208,7 @@ public partial class MainWindow : Window
 
     private void RescanIfOpen()
     {
-        if (_settings.SourceFolder is not null && Directory.Exists(SourceBox.Text.Trim().Trim('"')))
+        if (_settings.SourceFolder is not null && Directory.Exists(TypedFolder))
             _ = ScanAsync();
     }
 
@@ -1460,16 +1224,20 @@ public partial class MainWindow : Window
 
     private void OnMap(object sender, RoutedEventArgs e) => ShowMap();
 
-    private void OnOpenWithDefault(object sender, RoutedEventArgs e)
+    private void OnOpenWithDefault(object sender, RoutedEventArgs e) => OpenWithDefault();
+
+    private void OpenWithDefault()
     {
-        if (_selected >= 0)
-            OpenExternally(_files[_selected], FileActions.OpenWithDefaultApp, "in its default program");
+        if (Selected >= 0)
+            OpenExternally(_files[Selected], FileActions.OpenWithDefaultApp, "in its default program");
     }
 
-    private void OnShowInExplorer(object sender, RoutedEventArgs e)
+    private void OnShowInExplorer(object sender, RoutedEventArgs e) => ShowInExplorer();
+
+    private void ShowInExplorer()
     {
-        if (_selected >= 0)
-            OpenExternally(_files[_selected], FileActions.ShowInExplorer, "in File Explorer");
+        if (Selected >= 0)
+            OpenExternally(_files[Selected], FileActions.ShowInExplorer, "in File Explorer");
     }
 
     private Window ActiveOwner => _fullScreen ?? (Window)this;
@@ -1478,13 +1246,12 @@ public partial class MainWindow : Window
     {
         if (HasMarkedTargets)
         {
-            await DeleteManyAsync(MarkedPaths());
+            await DeleteManyAsync(_files.MarkedPaths());
             return;
         }
-        if (_selected < 0 || _acting)
+        if (_files.SelectedPath is not { } path || _acting)
             return;
 
-        var path = _files[_selected];
         var name = Path.GetFileName(path);
         if (_settings.ConfirmDelete && !Confirm($"Move \"{name}\" to the Recycle Bin?", "Delete file"))
             return;
@@ -1500,13 +1267,12 @@ public partial class MainWindow : Window
     {
         if (HasMarkedTargets)
         {
-            await MoveManyAsync(MarkedPaths());
+            await MoveManyAsync(_files.MarkedPaths());
             return;
         }
-        if (_selected < 0 || _acting)
+        if (_files.SelectedPath is not { } path || _acting)
             return;
 
-        var path = _files[_selected];
         var name = Path.GetFileName(path);
         if (PickTarget(path, $"Move {name} to") is not var (folder, newName))
             return;
@@ -1531,13 +1297,12 @@ public partial class MainWindow : Window
     {
         if (HasMarkedTargets)
         {
-            await CopyManyAsync(MarkedPaths());
+            await CopyManyAsync(_files.MarkedPaths());
             return;
         }
-        if (_selected < 0 || _acting)
+        if (_files.SelectedPath is not { } path || _acting)
             return;
 
-        var path = _files[_selected];
         var name = Path.GetFileName(path);
         if (PickTarget(path, $"Copy {name} to") is not var (folder, newName))
             return;
@@ -1548,10 +1313,9 @@ public partial class MainWindow : Window
     /// <summary>Renames in place: the file keeps its position in the list and stays selected.</summary>
     private async Task RenameAsync()
     {
-        if (_selected < 0 || _acting)
+        if (_files.SelectedPath is not { } path || _acting)
             return;
 
-        var path = _files[_selected];
         var dialog = new RenameWindow(ActiveOwner, path);
         if (dialog.ShowDialog() != true)
             return;
@@ -1568,20 +1332,17 @@ public partial class MainWindow : Window
         try
         {
             var renamed = await Task.Run(() => FileActions.Rename(path, newName));
-            RenameInLists(path, renamed);
+            _files.Rename(path, renamed);
             _loader.Forget(path);
-            if (_checks.Remove(path, out var check))
-                _checks[renamed] = check with { Path = renamed };
-            _duplicates.Rename(path, renamed);
             UpdateCheckSummary();
             ShowPage();
-            if (_selected >= 0 && _files[_selected] == renamed)
-                Select(_selected);
+            if (_files.SelectedPath == renamed)
+                Select(Selected);
             SetStatus($"Renamed {Path.GetFileName(path)} to {newName}");
         }
         catch (FileNotFoundException)
         {
-            RemoveFromList(path);
+            RemoveFromList([path]);
             SetStatus($"{Path.GetFileName(path)} is gone: something else moved or deleted it");
         }
         catch (Exception ex)
@@ -1595,9 +1356,9 @@ public partial class MainWindow : Window
         }
     }
 
-    // ---- Delete, move and copy the multi-selection ----
+    // ---- Actions on many files: delete, move and copy the multi-selection, and fix what the checks found ----
 
-    private bool HasMarkedTargets => _fullScreen is null && _marked.Count > 0;
+    private bool HasMarkedTargets => _fullScreen is null && _files.MarkedCount > 0;
 
     private static string FilesText(int count) => count == 1 ? "1 file" : $"{count:N0} files";
 
@@ -1614,8 +1375,11 @@ public partial class MainWindow : Window
         if (!Confirm($"Move {FilesText(paths.Count)} to the Recycle Bin?\n\n{NameList(paths)}", "Delete files"))
             return;
 
-        await ActOnManyAsync(paths, "Deleting", FileActions.Recycle, removesFiles: true,
-            done => $"Deleted {FilesText(done)} (they're in the Recycle Bin)");
+        await RunBatchAsync(paths, "Deleting", Recycle, deleted =>
+        {
+            RemoveAndSelectNext(deleted);
+            return $"Deleted {FilesText(deleted.Count)} (in the Recycle Bin)";
+        });
     }
 
     private async Task MoveManyAsync(List<string> paths)
@@ -1635,8 +1399,15 @@ public partial class MainWindow : Window
         if (_settings.ConfirmMove && !Confirm($"Move {FilesText(paths.Count)} to {folder}?\n\n{NameList(paths)}", "Move files"))
             return;
 
-        await ActOnManyAsync(paths, "Moving", path => FileActions.Move(path, folder), removesFiles: true,
-            done => $"Moved {FilesText(done)} to {folder}{alreadyText}");
+        await RunBatchAsync(paths, "Moving", path =>
+        {
+            FileActions.Move(path, folder);
+            return path;
+        }, moved =>
+        {
+            RemoveAndSelectNext(moved);
+            return $"Moved {FilesText(moved.Count)} to {folder}{alreadyText}";
+        });
     }
 
     /// <summary>The files stay selected, so that they can be copied somewhere else too, or then deleted.</summary>
@@ -1645,8 +1416,8 @@ public partial class MainWindow : Window
         if (_acting || paths.Count == 0 || PickFolder($"Copy {FilesText(paths.Count)} to") is not { } folder)
             return;
 
-        await ActOnManyAsync(paths, "Copying", path => FileActions.Copy(path, folder), removesFiles: false,
-            done => $"Copied {FilesText(done)} to {folder}");
+        await RunBatchAsync(paths, "Copying", path => FileActions.Copy(path, folder),
+            copies => $"Copied {FilesText(copies.Count)} to {folder}");
     }
 
     /// <summary>
@@ -1680,36 +1451,40 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Takes files that went away by themselves off the list. The selected file stays selected;
-    /// if it was one of them, the next file moves into its place, as after a delete.
+    /// Takes files that have gone off the list and the screen. The selected file stays selected; if it
+    /// was one of them, the next file moves into its place and gets selected, ready for the next decision.
     /// </summary>
-    private void RemoveFromList(List<string> paths)
+    private void RemoveFromList(IReadOnlyCollection<string> paths)
     {
-        paths = paths.Where(_files.Contains).ToList();
-        if (paths.Count == 0)
+        var selected = _files.SelectedPath;
+        if (Forget(paths) < 0)
             return; // Another folder was opened meanwhile.
 
-        var selected = _selected >= 0 ? _files[_selected] : null;
-        var selectedLeft = selected is not null && paths.Contains(selected);
-        var place = selectedLeft ? _selected - paths.Count(p => _files.IndexOf(p) < _selected) : -1;
-        foreach (var path in paths)
-            ForgetFile(path);
-        UpdateCheckSummary();
-
-        if (!selectedLeft)
-        {
-            _selected = selected is null ? -1 : _files.IndexOf(selected);
+        if (_files.SelectedPath == selected)
             ShowPage();
-            return;
-        }
+        else
+            ShowSelected();
+    }
 
-        _selected = _files.Count == 0 ? -1 : Math.Min(place, _files.Count - 1);
-        if (_selected >= 0)
-            _page = PageOfFile(_selected);
-        ShowPage();
-        if (_selected < 0)
+    /// <summary>Takes files out of the list, and their pictures out of memory. Returns where the first of them was, or -1.</summary>
+    private int Forget(IReadOnlyCollection<string> paths)
+    {
+        foreach (var path in paths)
+            _loader.Forget(path);
+        var first = _files.Remove(paths);
+        UpdateCheckSummary();
+        return first;
+    }
+
+    /// <summary>Goes to the selected file after files have left the list. With none left, full screen has nothing to show.</summary>
+    private void ShowSelected()
+    {
+        if (Selected >= 0)
+            _page = PageOfFile(Selected);
+        else if (_files.Count == 0)
             _fullScreen?.Close();
-        Select(_selected);
+        ShowPage();
+        Select(Selected);
     }
 
     private string? PickFolder(string title)
@@ -1726,72 +1501,59 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Runs the action on each file in turn, off the UI thread. A file that fails stays in the list
-    /// and selected; one that is gone leaves the list. Like a single delete or move, the next
-    /// file moves into the place of the first one that went, and is selected.
+    /// Runs the action on each file in turn, off the UI thread, then says how it went. A file that
+    /// fails stays in the list, and one that is gone leaves it. Check <see cref="_acting"/> before
+    /// asking the user anything.
     /// </summary>
-    private async Task ActOnManyAsync(List<string> paths, string doing, Action<string> action, bool removesFiles, Func<int, string> status)
+    /// <param name="doing">For the progress, as in "Deleting 3 of 10...".</param>
+    /// <param name="finish">Gets what the action returned for each file it was done on, updates the list and the screen, and returns the status text.</param>
+    /// <param name="nameOf">How a file that failed is named. By its file name, unless told otherwise.</param>
+    private async Task RunBatchAsync<T>(IReadOnlyList<string> paths, string doing, Func<string, T> action,
+        Func<IReadOnlyList<T>, string> finish, Func<string, string?>? nameOf = null)
     {
+        nameOf ??= Path.GetFileName;
         _acting = true;
         try
         {
             var progress = new Progress<int>(n => SetStatus($"{doing} {n:N0} of {paths.Count:N0}..."));
-            var (done, gone, failures) = await Task.Run(() =>
-            {
-                var done = new List<string>();
-                var gone = new List<string>();
-                var failures = new List<string>();
-                IProgress<int> report = progress;
-                for (var i = 0; i < paths.Count; i++)
-                {
-                    report.Report(i + 1);
-                    try
-                    {
-                        action(paths[i]);
-                        done.Add(paths[i]);
-                    }
-                    catch (FileNotFoundException)
-                    {
-                        gone.Add(paths[i]);
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
-                    {
-                        failures.Add($"{Path.GetFileName(paths[i])}: {ex.Message}");
-                    }
-                }
-                return (done, gone, failures);
-            });
+            var (done, gone, failures) = await Task.Run(() => Batch.Run(paths, action, progress));
 
-            var leaving = removesFiles ? done.Concat(gone).ToList() : gone;
-            if (leaving.Count > 0)
+            var status = finish(done);
+            if (gone.Count > 0)
             {
-                var first = leaving.Select(p => _files.IndexOf(p)).Where(i => i >= 0).DefaultIfEmpty(-1).Min();
-                foreach (var path in leaving)
-                    ForgetFile(path);
-                UpdateCheckSummary();
-
-                var next = _files.Count == 0 ? -1 : Math.Clamp(first, 0, _files.Count - 1);
-                _selected = next;
-                if (next >= 0)
-                    _page = PageOfFile(next);
-                ShowPage();
-                Select(next);
+                RemoveFromList(gone);
+                status += $", {FilesText(gone.Count)} gone (something else moved or deleted them)";
             }
-            else
-            {
-                UpdateMarks();
-            }
-
-            SetStatus(status(done.Count)
-                + (gone.Count > 0 ? $", {FilesText(gone.Count)} gone (something else moved or deleted them)" : "")
-                + (failures.Count > 0 ? $", {failures.Count:N0} failed" : ""));
             if (failures.Count > 0)
-                MessageBox.Show(ActiveOwner, Lines(failures), $"{FilesText(failures.Count)} failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+                status += $", {failures.Count:N0} failed";
+            SetStatus(status);
+
+            if (failures.Count > 0)
+                MessageBox.Show(ActiveOwner, Lines(failures.Select(f => $"{nameOf(f.Path)}: {f.Reason}").ToList()),
+                    $"{FilesText(failures.Count)} failed", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
             _acting = false;
         }
+    }
+
+    private static string Recycle(string path)
+    {
+        FileActions.Recycle(path);
+        return path;
+    }
+
+    /// <summary>
+    /// After several files were deleted or moved. Like after a single one, the next file moves into
+    /// the place of the first that went, and is selected.
+    /// </summary>
+    private void RemoveAndSelectNext(IReadOnlyCollection<string> paths)
+    {
+        if (Forget(paths) is var first && first < 0)
+            return;
+        _files.Selected = Math.Min(first, _files.Count - 1);
+        ShowSelected();
     }
 
     private bool Confirm(string message, string title) =>
@@ -1832,12 +1594,12 @@ public partial class MainWindow : Window
         {
             var status = await Task.Run(action);
             if (removesFile)
-                RemoveFromList(path);
+                RemoveFromList([path]);
             SetStatus(status);
         }
         catch (FileNotFoundException)
         {
-            RemoveFromList(path);
+            RemoveFromList([path]);
             SetStatus($"{Path.GetFileName(path)} is gone: something else moved or deleted it");
         }
         catch (Exception ex)
@@ -1849,43 +1611,6 @@ public partial class MainWindow : Window
         {
             _acting = false;
         }
-    }
-
-    /// <summary>The next file moves into its place and gets selected, ready for the next decision.</summary>
-    private void RemoveFromList(string path)
-    {
-        var index = ForgetFile(path);
-        if (index < 0)
-            return;
-        UpdateCheckSummary();
-
-        var next = _files.Count == 0 ? -1 : Math.Min(index, _files.Count - 1);
-        _selected = next;
-        if (next >= 0)
-            _page = PageOfFile(next);
-        ShowPage();
-
-        if (next < 0)
-            _fullScreen?.Close();
-        Select(next);
-    }
-
-    /// <summary>Takes a file out of the list and everything known about it. Returns where it was, or -1.</summary>
-    private int ForgetFile(string path)
-    {
-        var index = _files.IndexOf(path);
-        if (index >= 0)
-            _files.RemoveAt(index);
-        _slotsDirty = true;
-        _scanIndex.Remove(path);
-        _modified.Remove(path);
-        _orderDates.Remove(path);
-        _loader.Forget(path);
-        _checks.Remove(path);
-        _duplicates.Remove(path);
-        _marked.Remove(path);
-        _gone.Add(path);
-        return index;
     }
 
     private void PlayVideo(string path) => OpenExternally(path, FileActions.OpenWithDefaultApp, "in its default player");
@@ -1904,99 +1629,35 @@ public partial class MainWindow : Window
         }
     }
 
-    // ---- About ----
+    // ---- The cards over the window: About and favorites ----
 
     private void OnAbout(object sender, RoutedEventArgs e)
     {
-        // Set by hand, as a plain Image would take the first, 16 px frame and blur it.
-        AboutIcon.Source ??= System.Windows.Media.Imaging.BitmapDecoder
-            .Create(new Uri("pack://application:,,,/ImageLightBox;component/app.ico"), System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad)
-            .Frames.MaxBy(f => f.PixelWidth);
-        AboutVersion.Text = $"Version {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
         MainLayer.IsEnabled = false;
-        AboutOverlay.Visibility = Visibility.Visible;
-        Dispatcher.BeginInvoke(() => AboutCloseButton.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+        AboutPanel.Open();
     }
 
-    private void CloseAbout()
+    private void OnFavorites(object sender, RoutedEventArgs e) => OpenFavorites();
+
+    private void OpenFavorites()
     {
-        AboutOverlay.Visibility = Visibility.Collapsed;
+        MainLayer.IsEnabled = false;
+        FavoritesPanel.Open(_settings.FavoriteFolders, _settings.SourceFolder);
+    }
+
+    private void OnCardClosed()
+    {
         MainLayer.IsEnabled = true;
         ThumbHost.Focus();
     }
 
-    private void OnAboutClose(object sender, RoutedEventArgs e) => CloseAbout();
+    // The restart after an update ends the process without raising Closing, which is where settings are saved.
+    private void OnRestarting() => _settings.Save();
 
-    private async void OnCheckForUpdates(object sender, RoutedEventArgs e)
+    private void OnFavoriteRemoved()
     {
-        if (!_updateManager.IsInstalled)
-        {
-            MessageBox.Show(this, "Updates are only available in the installed app.", "Check for updates", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        AboutUpdateButton.IsEnabled = false;
-        try
-        {
-            var newVersion = await _updateManager.CheckForUpdatesAsync();
-            if (newVersion is null)
-            {
-                MessageBox.Show(this, "You have the latest version.", "Check for updates", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            var confirm = MessageBox.Show(this,
-                $"Version {newVersion.TargetFullRelease.Version} is available. Download and install it now?",
-                "Check for updates", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (confirm != MessageBoxResult.Yes)
-                return;
-
-            await _updateManager.DownloadUpdatesAsync(newVersion);
-
-            // The restart ends the process without raising Closing, which is where settings are saved.
-            _settings.Save();
-            _updateManager.ApplyUpdatesAndRestart(newVersion);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, $"Update failed: {ex.Message}", "Check for updates", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-        finally
-        {
-            AboutUpdateButton.IsEnabled = true;
-        }
-    }
-
-    private void OnAboutOverlayClick(object sender, MouseButtonEventArgs e) => CloseAbout();
-
-    // A click on the card itself must not reach the overlay behind it.
-    private void OnAboutCardClick(object sender, MouseButtonEventArgs e) => e.Handled = true;
-
-    private const string BuyMeACoffeeUrl = "https://www.buymeacoffee.com/phejndorf";
-
-    private void OnBuyMeACoffee(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            FileActions.OpenWithDefaultApp(BuyMeACoffeeUrl);
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            SetStatus($"Can't open {BuyMeACoffeeUrl}: {ex.Message}");
-        }
-    }
-
-    private void OnCreditLink(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
-    {
-        try
-        {
-            FileActions.OpenWithDefaultApp(e.Uri.AbsoluteUri);
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            SetStatus($"Can't open {e.Uri}: {ex.Message}");
-        }
-        e.Handled = true;
+        _settings.Save();
+        UpdateFavoriteStar();
     }
 
     // ---- Map ----
@@ -2004,7 +1665,7 @@ public partial class MainWindow : Window
     /// <summary>Nothing leaves this PC until here: the map window sends the location to OpenStreetMap.</summary>
     private void ShowMap()
     {
-        if (_selected < 0 || _location is null)
+        if (Selected < 0 || _location is null)
             return;
 
         // Owned by this window even from full screen, as closing its owner would end it.
@@ -2017,7 +1678,7 @@ public partial class MainWindow : Window
         // Full screen is a sibling, and would cover it after a click.
         _map.Topmost = _fullScreen is not null;
         _map.Show();
-        _map.ShowLocation(_location, Path.GetFileName(_files[_selected]));
+        _map.ShowLocation(_location, Path.GetFileName(_files[Selected]));
     }
 
     // ---- Full screen ----
@@ -2084,12 +1745,12 @@ public partial class MainWindow : Window
 
     private void OpenFullScreen()
     {
-        if (_selected >= 0 && FileIcon.IsVideo(_files[_selected]))
+        if (Selected >= 0 && FileIcon.IsVideo(_files[Selected]))
         {
-            PlayVideo(_files[_selected]);
+            PlayVideo(_files[Selected]);
             return;
         }
-        if (_selected < 0 || _fullScreen is not null)
+        if (Selected < 0 || _fullScreen is not null)
             return;
 
         _fullScreenShown = -1;
@@ -2117,18 +1778,18 @@ public partial class MainWindow : Window
 
     private void ShowInFullScreen()
     {
-        if (_fullScreen is not { } fullScreen || _selected < 0)
+        if (_fullScreen is not { } fullScreen || Selected < 0)
             return;
 
-        var path = _files[_selected];
+        var path = _files[Selected];
         var image = _loader.GetBest(path, fullScreen.DecodeSize, out var failed);
         var cloudOnly = CloudFile.IsCloudOnly(path) && FileKinds.IsImage(path);
-        var date = Tile.FormatDate(ModifiedOf(path));
+        var date = Tile.FormatDate(_files.ModifiedOf(path));
         var caption = date.Length == 0 ? Path.GetFileName(path) : $"{Path.GetFileName(path)}  ·  {date}";
         // Back is from the left, on from the right; the same place again (after a delete) counts as on.
-        var step = _fullScreenShown >= 0 && _selected < _fullScreenShown ? -1 : 1;
-        _fullScreenShown = _selected;
-        fullScreen.ShowImage(path, image, failed, $"{caption}  ·  {_selected + 1:N0} of {_files.Count:N0}", cloudOnly, step);
+        var step = _fullScreenShown >= 0 && Selected < _fullScreenShown ? -1 : 1;
+        _fullScreenShown = Selected;
+        fullScreen.ShowImage(path, image, failed, $"{caption}  ·  {Selected + 1:N0} of {_files.Count:N0}", cloudOnly, step);
         RequestImages();
 
         // Looking at it full screen is asking for it, unlike paging past it in the grid.
@@ -2144,9 +1805,8 @@ public partial class MainWindow : Window
 
     private void DownloadSelected()
     {
-        if (_selected < 0)
+        if (_files.SelectedPath is not { } path)
             return;
-        var path = _files[_selected];
         if (CloudFile.IsCloudOnly(path))
             _ = DownloadAsync(path);
         else
@@ -2184,23 +1844,19 @@ public partial class MainWindow : Window
             if (scan != _scan || !_files.Contains(path))
                 return; // Another folder is open now, or the file has left the list.
 
-            if (check is not null && !_gone.Contains(path))
-            {
-                _checks[path] = check;
-                if (_cloudOnly > 0)
-                    _cloudOnly--;
-            }
+            if (check is not null && _files.AddCheck(check) && _cloudOnly > 0)
+                _cloudOnly--;
             UpdateCheckSummary();
             ShowPage();
-            if (_selected >= 0 && _files[_selected] == path)
+            if (_files.SelectedPath == path)
             {
-                _ = LoadExifAsync(_selected);
+                _ = LoadExifAsync(Selected);
                 ShowInFullScreen();
             }
         }
         catch (FileNotFoundException)
         {
-            RemoveFromList(path);
+            RemoveFromList([path]);
             SetStatus($"{name} is gone: something else moved or deleted it");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -2213,7 +1869,7 @@ public partial class MainWindow : Window
         }
     }
 
-    // ---- Favorite folders ----
+    // ---- The favorite star ----
 
     private static readonly Brush FavoriteYellow = Frozen(new SolidColorBrush(Color.FromRgb(0xF5, 0xC5, 0x18)));
 
@@ -2245,135 +1901,5 @@ public partial class MainWindow : Window
         UpdateFavoriteStar();
         SetStatus(added ? $"Added {Favorites.Name(folder)} to your favorites" : $"Removed {Favorites.Name(folder)} from your favorites");
         ThumbHost.Focus();
-    }
-
-    private void OnFavorites(object sender, RoutedEventArgs e) => OpenFavorites();
-
-    private void OpenFavorites()
-    {
-        var open = _settings.SourceFolder;
-        LoadFavorites(selectPath: Favorites.Contains(_settings.FavoriteFolders, open) ? Favorites.Normalize(open!) : null);
-        MainLayer.IsEnabled = false;
-        FavoritesOverlay.Visibility = Visibility.Visible;
-        Dispatcher.BeginInvoke(FocusFavoriteRow, System.Windows.Threading.DispatcherPriority.Input);
-    }
-
-    private void CloseFavorites()
-    {
-        FavoritesOverlay.Visibility = Visibility.Collapsed;
-        MainLayer.IsEnabled = true;
-        ThumbHost.Focus();
-    }
-
-    /// <summary>Fills the list and selects <paramref name="selectPath"/>, or else the first folder that can be opened.</summary>
-    private void LoadFavorites(string? selectPath)
-    {
-        var favorites = Favorites.List(_settings.FavoriteFolders, Directory.Exists);
-        FavoritesList.ItemsSource = favorites;
-        FavoritesList.SelectedItem =
-            favorites.FirstOrDefault(f => string.Equals(f.Path, selectPath, StringComparison.OrdinalIgnoreCase))
-            ?? favorites.FirstOrDefault(f => f.IsAvailable)
-            ?? favorites.FirstOrDefault();
-        if (FavoritesList.SelectedItem is not null)
-            FavoritesList.ScrollIntoView(FavoritesList.SelectedItem);
-
-        var missing = favorites.Count(f => !f.IsAvailable);
-        FavoritesHint.Text = favorites.Count == 0
-            ? "No favorites yet. Open a folder and click the star after its path to add it here."
-            : (favorites.Count == 1 ? "1 folder" : $"{favorites.Count} folders")
-              + (missing > 0 ? $" ({missing} not available right now, shown dimmed)" : "");
-        UpdateFavoritesOpenButton();
-    }
-
-    private void FocusFavoriteRow()
-    {
-        if (FavoritesList.SelectedItem is not null
-            && FavoritesList.ItemContainerGenerator.ContainerFromItem(FavoritesList.SelectedItem) is ListBoxItem row)
-            row.Focus();
-        else
-            FavoritesList.Focus();
-    }
-
-    private void UpdateFavoritesOpenButton() =>
-        FavoritesOpenButton.IsEnabled = FavoritesList.SelectedItem is FavoriteFolder { IsAvailable: true };
-
-    private void OpenFavoriteSelection()
-    {
-        if (FavoritesList.SelectedItem is not FavoriteFolder favorite)
-            return;
-        // Again: a drive can have been unplugged while the card was open.
-        if (!Directory.Exists(favorite.Path))
-        {
-            LoadFavorites(favorite.Path);
-            return;
-        }
-        CloseFavorites();
-        SourceBox.Text = favorite.Path;
-        _ = ScanAsync();
-    }
-
-    private void RemoveFavorite(FavoriteFolder favorite)
-    {
-        var index = FavoritesList.Items.IndexOf(favorite);
-        Favorites.Remove(_settings.FavoriteFolders, favorite.Path);
-        _settings.Save();
-        UpdateFavoriteStar();
-        LoadFavorites(selectPath: null);
-        if (FavoritesList.Items.Count > 0)
-            FavoritesList.SelectedIndex = Math.Clamp(index, 0, FavoritesList.Items.Count - 1);
-        UpdateFavoritesOpenButton();
-        Dispatcher.BeginInvoke(FocusFavoriteRow, System.Windows.Threading.DispatcherPriority.Input);
-    }
-
-    private void OnFavoriteRemove(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.DataContext is FavoriteFolder favorite)
-            RemoveFavorite(favorite);
-    }
-
-    private void OnFavoritesSelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateFavoritesOpenButton();
-
-    private void OnFavoritesOpen(object sender, RoutedEventArgs e) => OpenFavoriteSelection();
-
-    private void OnFavoritesClose(object sender, RoutedEventArgs e) => CloseFavorites();
-
-    private void OnFavoritesOverlayClick(object sender, MouseButtonEventArgs e) => CloseFavorites();
-
-    // Double-clicking a row opens it. The remove button, scrollbar and empty space don't.
-    private void OnFavoritesDoubleClick(object sender, MouseButtonEventArgs e)
-    {
-        if (e.OriginalSource is DependencyObject source
-            && ItemsControl.ContainerFromElement(FavoritesList, source) is ListBoxItem
-            && FindAncestor<Button>(source) is null)
-            OpenFavoriteSelection();
-    }
-
-    private static T? FindAncestor<T>(DependencyObject? element) where T : DependencyObject
-    {
-        while (element is not null and not T)
-            element = element is Visual or System.Windows.Media.Media3D.Visual3D
-                ? VisualTreeHelper.GetParent(element)
-                : LogicalTreeHelper.GetParent(element);
-        return element as T;
-    }
-
-    private void HandleFavoritesKey(KeyEventArgs e)
-    {
-        switch (e.Key)
-        {
-            case Key.Escape:
-            case Key.D when Keyboard.Modifiers == ModifierKeys.Control:
-                CloseFavorites();
-                break;
-            case Key.Enter when FavoritesList.IsKeyboardFocusWithin:
-                OpenFavoriteSelection();
-                break;
-            case Key.Delete when FavoritesList.SelectedItem is FavoriteFolder favorite:
-                RemoveFavorite(favorite);
-                break;
-            default:
-                return; // Arrows, Tab and Enter on a focused button work as usual.
-        }
-        e.Handled = true;
     }
 }

@@ -39,10 +39,10 @@
             <!-- For a file that isn't an image, or an image that can't be decoded. -->
             <StackPanel x:Name="IconPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"
                         Background="Transparent" MouseLeftButtonDown="OnDragPress" MouseLeftButtonUp="OnDragRelease" MouseMove="OnDragMove">
-                <TextBlock x:Name="IconGlyph" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="120" Foreground="#B4B4C4" HorizontalAlignment="Center" />
-                <TextBlock x:Name="IconLabel" FontSize="20" FontWeight="SemiBold" Foreground="#B4B4C4" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                <TextBlock x:Name="IconGlyph" FontFamily="{StaticResource IconFont}" FontSize="120" Foreground="{StaticResource TextSecondary}" HorizontalAlignment="Center" />
+                <TextBlock x:Name="IconLabel" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextSecondary}" HorizontalAlignment="Center" Margin="0,12,0,0" />
                 <TextBlock x:Name="IconName" FontSize="20" Foreground="White" HorizontalAlignment="Center" Margin="0,6,0,0" />
-                <TextBlock x:Name="IconHint" FontSize="14" Foreground="#8A8A9C" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                <TextBlock x:Name="IconHint" FontSize="14" Foreground="{StaticResource TextTertiary}" HorizontalAlignment="Center" Margin="0,10,0,0" />
             </StackPanel>
         </Grid>
         <Border Background="#99000000" CornerRadius="4" Padding="10,4" Margin="16"
@@ -54,7 +54,7 @@
             <TextBlock Foreground="White" Text="Esc close  ·  ← → previous, next  ·  Del delete  ·  M move  ·  C copy  ·  Ctrl+Shift+C copy image  ·  L map  ·  V transition" />
         </Border>
         <!-- What a command just did, such as copying the image, as the status bar is out of sight. -->
-        <Border x:Name="NoteBorder" Background="#CC22222E" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="10" Padding="16,8"
+        <Border x:Name="NoteBorder" Background="#CC22222E" BorderBrush="{StaticResource PopupBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="16,8"
                 Margin="0,24,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed">
             <TextBlock x:Name="NoteText" Foreground="White" FontSize="14" />
         </Border>

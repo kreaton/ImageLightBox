@@ -43,8 +43,7 @@ public static class ExifReader
                 return new FileDetails(entries, null);
             }
 
-            // Other programs may delete or rename the file while we read it.
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var stream = SharedFile.OpenRead(path);
             var directories = ReadDirectories(stream, path);
             location = ReadLocation(directories);
 
@@ -86,7 +85,7 @@ public static class ExifReader
         var read = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
         stream.Position = 0;
 
-        if (read == head.Length && IsHeif(head))
+        if (ContentType.Detect(head[..read]) == ContentType.Heif)
             return HeifMetadataReader.ReadMetadata(stream).ToList();
         if (read < 2 || head[0] != 0xFF || head[1] != 0xD8)
             return ReadOtherFormat(stream, path);
@@ -122,15 +121,6 @@ public static class ExifReader
         {
             return [];
         }
-    }
-
-    /// <summary>HEIF files start with an ftyp box, and so do MOV and MP4 files, with another brand in it.</summary>
-    private static bool IsHeif(ReadOnlySpan<byte> head)
-    {
-        if (!head[4..8].SequenceEqual("ftyp"u8))
-            return false;
-        var brand = System.Text.Encoding.ASCII.GetString(head[8..12]);
-        return brand is "heic" or "heix" or "hevc" or "hevx" or "heim" or "heis" or "hevm" or "hevs" or "mif1" or "msf1";
     }
 
     private static string? ReadDimensions(List<MxDirectory> directories)

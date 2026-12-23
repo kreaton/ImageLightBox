@@ -1,0 +1,75 @@
+<!-- Version, credits, links and updates. A click outside the card or Esc closes it. -->
+<UserControl x:Class="ImageLightBox.Wpf.AboutCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="{StaticResource DimBrush}" MouseLeftButtonDown="OnOutsideClick">
+        <Border Style="{StaticResource OverlayCard}" Width="460" Padding="30,26,30,22" MouseLeftButtonDown="OnCardClick">
+            <StackPanel>
+                <Image x:Name="AppIcon" Width="88" Height="88" HorizontalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="Image Lightbox" Margin="0,14,0,0" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock x:Name="VersionText" Margin="0,4,0,0" FontSize="13" HorizontalAlignment="Center" Foreground="{StaticResource AccentLightBrush}" />
+                <TextBlock Margin="0,12,0,0" FontSize="13.5" TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource TextSecondary}"
+                           Text="Clean up a pile of photos fast: page through thumbnails of a whole folder tree, and delete, move or copy as you go." />
+
+                <Border Margin="0,18,0,0" Padding="16,12" CornerRadius="10" Background="{StaticResource CardBrush}">
+                    <StackPanel>
+                        <TextBlock Text="CREDITS" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentLightBrush}" Margin="0,0,0,8" />
+                        <TextBlock FontSize="12.5" TextWrapping="Wrap" LineHeight="21" Foreground="{StaticResource TextSecondary}">
+                            <Run Text="Made by Per Hejndorf, with Claude (Anthropic)" Foreground="{StaticResource TextPrimary}" />
+                            <LineBreak />
+                            <Run Text="Metadata:" />
+                            <Hyperlink NavigateUri="https://github.com/drewnoakes/metadata-extractor-dotnet" RequestNavigate="OnCreditLink" Foreground="{StaticResource TextPrimary}">MetadataExtractor</Hyperlink>
+                            <Run Text="by Drew Noakes (Apache-2.0)" />
+                            <LineBreak />
+                            <Run Text="HEIC:" />
+                            <Hyperlink NavigateUri="https://github.com/dlemstra/Magick.NET" RequestNavigate="OnCreditLink" Foreground="{StaticResource TextPrimary}">Magick.NET</Hyperlink>
+                            <Run Text="by Dirk Lemstra (Apache-2.0)" />
+                            <LineBreak />
+                            <Run Text="Map:" />
+                            <Hyperlink NavigateUri="https://leafletjs.com" RequestNavigate="OnCreditLink" Foreground="{StaticResource TextPrimary}">Leaflet</Hyperlink>
+                            <Run Text="by Volodymyr Agafonkin (BSD-2-Clause)" />
+                            <LineBreak />
+                            <Run Text="Map data: ©" />
+                            <Hyperlink NavigateUri="https://www.openstreetmap.org/copyright" RequestNavigate="OnCreditLink" Foreground="{StaticResource TextPrimary}">OpenStreetMap</Hyperlink>
+                            <Run Text="contributors" />
+                            <LineBreak />
+                            <Run Text="Map window: WebView2 by Microsoft" />
+                            <LineBreak />
+                            <Run Text="Icons: Segoe Fluent Icons by Microsoft" />
+                            <LineBreak />
+                            <Run Text="Installs and updates:" />
+                            <Hyperlink NavigateUri="https://velopack.io" RequestNavigate="OnCreditLink" Foreground="{StaticResource TextPrimary}">Velopack</Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <!-- Buy Me a Coffee's own button, at the height their embed code uses for the small one. -->
+                <Button Margin="0,18,0,0" HorizontalAlignment="Center" Cursor="Hand" Click="OnBuyMeACoffee"
+                        ToolTip="buymeacoffee.com/phejndorf" AutomationProperties.Name="Buy me a coffee">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Image x:Name="Picture" Source="Assets/bmc-button.png" Width="128" Height="36"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Picture" Property="Opacity" Value="0.85" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+
+                <TextBlock Margin="0,14,0,0" FontSize="12" HorizontalAlignment="Center" Foreground="{StaticResource TextTertiary}">
+                    <Hyperlink NavigateUri="https://github.com/kreaton" RequestNavigate="OnCreditLink" Foreground="{StaticResource TextPrimary}"
+                               ToolTip="github.com/kreaton">© 2026 Per Hejndorf</Hyperlink>
+                    <Run Text="·" />
+                    <Hyperlink NavigateUri="https://github.com/kreaton/ImageLightBox/blob/main/LICENSE" RequestNavigate="OnCreditLink" Foreground="{StaticResource TextPrimary}">MIT License</Hyperlink>
+                </TextBlock>
+                <StackPanel Orientation="Horizontal" Margin="0,14,0,0" HorizontalAlignment="Center">
+                    <Button x:Name="UpdateButton" Style="{StaticResource PillButton}" Content="Check for updates" Margin="0,0,10,0" Click="OnCheckForUpdates" />
+                    <Button x:Name="CloseButton" Style="{StaticResource AccentPill}" Content="Close" MinWidth="110" Click="OnClose" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

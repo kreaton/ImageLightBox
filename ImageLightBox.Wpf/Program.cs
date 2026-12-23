@@ -4,6 +4,9 @@ namespace ImageLightBox.Wpf;
 
 internal static class Program
 {
+    // Public GitHub repo whose releases BuildRelease.ps1 uploads to
+    internal const string RepoUrl = "https://github.com/kreaton/ImageLightBox";
+
     [STAThread]
     static void Main()
     {
@@ -15,7 +18,7 @@ internal static class Program
             .Run();
 
         // Check GitHub for a newer version in the background; it installs after the app closes.
-        BackgroundUpdate.Start(MainWindow.RepoUrl);
+        BackgroundUpdate.Start(RepoUrl);
 
         var app = new App();
         app.InitializeComponent();

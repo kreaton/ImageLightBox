@@ -39,7 +39,7 @@ public static class FileChecker
         var info = new FileInfo(path);
         var (length, modified) = (info.Length, info.LastWriteTimeUtc);
 
-        using var stream = OpenShared(path);
+        using var stream = SharedFile.OpenRead(path);
         Span<byte> head = stackalloc byte[ContentType.HeadLength];
         var read = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
         var content = ContentType.Detect(head[..read]);
@@ -58,12 +58,9 @@ public static class FileChecker
     /// <summary>SHA-256 of the whole file, which tells apart any two files that aren't identical.</summary>
     public static string Hash(string path)
     {
-        using var stream = OpenShared(path);
+        using var stream = SharedFile.OpenRead(path);
         return Convert.ToHexString(SHA256.HashData(stream));
     }
-
-    private static FileStream OpenShared(string path) =>
-        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
     /// <summary>
     /// DateTimeOriginal, or else DateTimeDigitized. Not the plain DateTime, which is when a program

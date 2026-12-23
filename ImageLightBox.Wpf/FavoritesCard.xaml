@@ -1,0 +1,61 @@
+<!-- The favorite folders. A click outside the card or Esc closes it. -->
+<UserControl x:Class="ImageLightBox.Wpf.FavoritesCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="{StaticResource DimBrush}" MouseLeftButtonDown="OnOutsideClick">
+        <Border Style="{StaticResource OverlayCard}" Width="640" Padding="26,24,26,22" MouseLeftButtonDown="OnCardClick">
+            <StackPanel>
+                <TextBlock Text="Favorite folders" FontSize="21" FontWeight="SemiBold" />
+                <TextBlock x:Name="Hint" Margin="2,8,0,8" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextTertiary}" />
+                <ListBox x:Name="List" Height="340" Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
+                         MouseDoubleClick="OnDoubleClick" SelectionChanged="OnSelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="2,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                                                <Setter Property="ToolTip" Value="Not available: the folder is gone or its drive is not connected" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+                                <!-- Dimmed when the folder is gone or its drive is not connected. -->
+                                <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                                                    <Setter Property="Opacity" Value="0.38" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextPrimary}" />
+                                    <TextBlock Text="{Binding Path}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSecondary}" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Style="{StaticResource RowIconButton}" Content="&#xE711;" VerticalAlignment="Center"
+                                        Click="OnRemove" ToolTip="Remove from favorites (the folder itself is not touched)" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Grid Margin="0,14,0,0">
+                    <TextBlock Text="↑ ↓ select   •   Enter open   •   Del remove   •   Esc close" FontSize="12"
+                               VerticalAlignment="Center" Foreground="{StaticResource TextTertiary}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Style="{StaticResource PillButton}" Content="Close" MinWidth="96" Click="OnClose" />
+                        <Button x:Name="OpenButton" Style="{StaticResource AccentPill}" Content="Open" MinWidth="96"
+                                Margin="10,0,0,0" Click="OnOpen" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>
