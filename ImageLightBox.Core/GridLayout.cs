@@ -11,9 +11,9 @@ public static class GridLayout
     /// <summary>Thumbnail size meaning "whatever makes four images fit the window".</summary>
     public const int Standard = 0;
 
-    /// <summary>Space each thumbnail needs around its image: margin and border, plus the file name below it.</summary>
+    /// <summary>Space each thumbnail needs around its image: margin and border, plus the 40 px row with the date and name below it (FileTile in MainWindow.xaml).</summary>
     public const double ChromeWidth = 14;
-    public const double ChromeHeight = 38;
+    public const double ChromeHeight = 54;
 
     private static readonly int[] DecodeSizes = [256, 512, 1024, 2048, 4096, 8192];
 

@@ -62,7 +62,7 @@ public partial class MainWindow : Window
     // The multi-selection, by path so that it survives sorting and paging. Delete, move and
     // copy act on it when it isn't empty; everything else acts on the selected file.
     private readonly HashSet<string> _marked = new(StringComparer.OrdinalIgnoreCase);
-    private int _anchor = -1; // Where a Shift+click range starts.
+    private string? _anchor; // Where a Shift+click range starts, by path for the same reason.
     private int _exifRequest;
     private int _wheelDelta;
     private bool _acting;
@@ -133,7 +133,7 @@ public partial class MainWindow : Window
         _checksDone = false;
         _cloudOnly = 0;
         _marked.Clear();
-        _anchor = -1;
+        _anchor = null;
         UpdateCheckSummary("");
         _page = 0;
         Select(-1);
@@ -302,7 +302,7 @@ public partial class MainWindow : Window
     /// <summary>A rename keeps everything the list knows about the file.</summary>
     private void RenameInLists(string from, string to)
     {
-        if (_files.IndexOf(from) is var at && at >= 0)
+        if (_files.FindIndex(f => string.Equals(f, from, StringComparison.OrdinalIgnoreCase)) is var at && at >= 0)
             _files[at] = to;
         if (_scanIndex.Remove(from, out var index))
             _scanIndex[to] = index;
@@ -312,6 +312,12 @@ public partial class MainWindow : Window
             _orderDates[to] = date;
         if (_marked.Remove(from))
             _marked.Add(to);
+        if (string.Equals(_anchor, from, StringComparison.OrdinalIgnoreCase))
+            _anchor = to;
+        // A check still running on the old name has nothing to say any more. The new name is here,
+        // also when it was used before or differs only in case.
+        _gone.Add(from);
+        _gone.Remove(to);
         _slotsDirty = true;
     }
 
@@ -621,7 +627,6 @@ public partial class MainWindow : Window
                 if (_checks.Remove(from, out var check))
                     _checks[to] = check with { Path = to };
                 _duplicates.Rename(from, to);
-                _gone.Add(from);
             }
             UpdateCheckSummary();
             ShowPage();
@@ -768,7 +773,7 @@ public partial class MainWindow : Window
     private void OnFixExtension(object sender, RoutedEventArgs e)
     {
         if (_selected >= 0 && _checks.TryGetValue(_files[_selected], out var check) && check.FixedName is { } name)
-            _ = RenameToAsync(_selected, name);
+            _ = RenameToAsync(_files[_selected], name);
     }
 
     private void AddBatch(List<(string Path, DateTime Modified)> batch, CancellationTokenSource scan, string noun)
@@ -1027,7 +1032,7 @@ public partial class MainWindow : Window
             if (_marked.Count == 0 && _selected >= 0 && _selected != tile.Index)
                 _marked.Add(_files[_selected]);
             ToggleMark(tile.Index);
-            _anchor = tile.Index;
+            _anchor = tile.Path;
             Select(tile.Index);
             return;
         }
@@ -1035,7 +1040,7 @@ public partial class MainWindow : Window
         // A plain click on one of several selected files keeps them, so that they can be dragged out together.
         if (!_marked.Contains(tile.Path))
             ClearMarks();
-        _anchor = tile.Index;
+        _anchor = tile.Path;
         Select(tile.Index);
         _drag.Press(_marked.Count > 0 ? MarkedPaths() : [tile.Path], e, this);
         if (e.ClickCount == 2)
@@ -1045,7 +1050,9 @@ public partial class MainWindow : Window
     /// <summary>Shift+click selects the range from the last click; with Ctrl it adds to what's selected.</summary>
     private void SelectRangeTo(int index, bool add)
     {
-        var from = _anchor >= 0 && _anchor < _files.Count ? _anchor : Math.Max(_selected, 0);
+        var from = _anchor is null ? -1 : _files.IndexOf(_anchor);
+        if (from < 0)
+            from = Math.Max(_selected, 0);
         if (!add)
             _marked.Clear();
         for (var i = Math.Min(from, index); i <= Math.Max(from, index); i++)
@@ -1082,7 +1089,7 @@ public partial class MainWindow : Window
         var tile = (Tile)((FrameworkElement)sender).DataContext;
         if (!_marked.Contains(tile.Path))
             ClearMarks();
-        _anchor = tile.Index;
+        _anchor = tile.Path;
         Select(tile.Index);
     }
 
@@ -1265,7 +1272,7 @@ public partial class MainWindow : Window
             case Key.Right: Step(1); return true;
             case Key.Up: Step(-_grid.Columns); return true;
             case Key.Down: Step(_grid.Columns); return true;
-            case Key.Space when !isRepeat: ToggleMark(_selected); _anchor = _selected; return true;
+            case Key.Space when !isRepeat: ToggleMark(_selected); _anchor = _selected >= 0 ? _files[_selected] : null; return true;
             case Key.Space: return true;
             case Key.Escape when _marked.Count > 0: ClearMarks(); return true;
             case Key.Escape: Select(-1); return true;
@@ -1499,8 +1506,7 @@ public partial class MainWindow : Window
         if (_selected < 0 || _acting)
             return;
 
-        var index = _selected;
-        var path = _files[index];
+        var path = _files[_selected];
         var name = Path.GetFileName(path);
         if (PickTarget(path, $"Move {name} to") is not var (folder, newName))
             return;
@@ -1512,7 +1518,7 @@ public partial class MainWindow : Window
             else if (FileActions.NameProblem(path, newName) is { } problem)
                 SetStatus(problem);
             else
-                await RenameToAsync(index, newName);
+                await RenameToAsync(path, newName);
             return;
         }
         if (_settings.ConfirmMove && !Confirm($"Move \"{name}\" to {Path.Combine(folder, newName)}?", "Move file"))
@@ -1545,17 +1551,16 @@ public partial class MainWindow : Window
         if (_selected < 0 || _acting)
             return;
 
-        var index = _selected;
-        var path = _files[index];
+        var path = _files[_selected];
         var dialog = new RenameWindow(ActiveOwner, path);
         if (dialog.ShowDialog() != true)
             return;
-        await RenameToAsync(index, dialog.NewName);
+        await RenameToAsync(path, dialog.NewName);
     }
 
-    private async Task RenameToAsync(int index, string newName)
+    /// <summary>By path, as a scan can put the files in another order while a dialog is open or the rename runs.</summary>
+    private async Task RenameToAsync(string path, string newName)
     {
-        var path = _files[index];
         if (newName == Path.GetFileName(path) || _acting)
             return;
 
@@ -1568,11 +1573,10 @@ public partial class MainWindow : Window
             if (_checks.Remove(path, out var check))
                 _checks[renamed] = check with { Path = renamed };
             _duplicates.Rename(path, renamed);
-            _gone.Add(path); // A check still running on the old name has nothing to say any more.
             UpdateCheckSummary();
             ShowPage();
-            if (_selected == index)
-                Select(index);
+            if (_selected >= 0 && _files[_selected] == renamed)
+                Select(_selected);
             SetStatus($"Renamed {Path.GetFileName(path)} to {newName}");
         }
         catch (FileNotFoundException)

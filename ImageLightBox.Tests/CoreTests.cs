@@ -219,9 +219,9 @@ public sealed class GridLayoutTests
     [Fact]
     public void Fixed_size_shows_as_many_as_fit()
     {
-        // 240 + 14 = 254 wide, 240 + 38 = 278 high.
+        // 240 + 14 = 254 wide, 240 + 54 = 294 high.
         Assert.Equal(new GridSize(3, 2), GridLayout.Fit(800, 600, 240));
-        Assert.Equal(new GridSize(4, 2), GridLayout.Fit(254 * 4, 278 * 3 - 1, 240));
+        Assert.Equal(new GridSize(4, 2), GridLayout.Fit(254 * 4, 294 * 3 - 1, 240));
     }
 
     [Fact]
