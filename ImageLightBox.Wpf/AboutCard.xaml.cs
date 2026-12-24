@@ -5,18 +5,14 @@ using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Threading;
 using ImageLightBox.Core;
-using Velopack;
-using Velopack.Sources;
 
 namespace ImageLightBox.Wpf;
 
-/// <summary>Version, credits and links, and the check for updates that installs right away.</summary>
+/// <summary>Version, credits and links, and the check for updates.</summary>
 public partial class AboutCard : UserControl
 {
     private const string BuyMeACoffeeUrl = "https://www.buymeacoffee.com/phejndorf";
     private const string UpdateTitle = "Check for updates";
-
-    private UpdateManager? _updateManager;
 
     public AboutCard() => InitializeComponent();
 
@@ -24,9 +20,6 @@ public partial class AboutCard : UserControl
 
     /// <summary>A link couldn't be opened. Gets the text for the status bar.</summary>
     public event Action<string>? Failed;
-
-    /// <summary>An update is about to end the process and start the new version.</summary>
-    public event Action? Restarting;
 
     public void Open()
     {
@@ -63,30 +56,30 @@ public partial class AboutCard : UserControl
 
     private async void OnCheckForUpdates(object sender, RoutedEventArgs e)
     {
+        if (!Updater.IsAvailable)
+        {
+            Tell("Updates are only available in the installed app.");
+            return;
+        }
+
         UpdateButton.IsEnabled = false;
         try
         {
-            _updateManager ??= new UpdateManager(new GithubSource(Program.RepoUrl, accessToken: null, prerelease: false));
-            if (!_updateManager.IsInstalled)
-            {
-                Tell("Updates are only available in the installed app.");
-                return;
-            }
-
-            var newVersion = await _updateManager.CheckForUpdatesAsync();
-            if (newVersion is null)
+            if (await Updater.DownloadLatestAsync() is not { } update)
             {
                 Tell("You have the latest version.");
                 return;
             }
 
-            if (Tell($"Version {newVersion.TargetFullRelease.Version} is available. Download and install it now?",
-                    MessageBoxImage.Question, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+            if (Updater.IsAnotherCopyRunning())
+            {
+                Tell($"Version {update.Version} is ready. It installs when you close all open copies of the app.");
                 return;
+            }
 
-            await _updateManager.DownloadUpdatesAsync(newVersion);
-            Restarting?.Invoke();
-            _updateManager.ApplyUpdatesAndRestart(newVersion);
+            if (Tell($"Version {update.Version} is ready. Do you want to restart the app and install it now?\n\nIf you choose No, it installs when you close the app.",
+                    MessageBoxImage.Question, MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                Updater.CloseAndInstall(Window.GetWindow(this)!);
         }
         catch (Exception ex)
         {

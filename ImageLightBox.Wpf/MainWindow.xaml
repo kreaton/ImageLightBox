@@ -405,6 +405,6 @@
 
         <!-- Cards over the window. While one is open, the rest is disabled. -->
         <local:FavoritesCard x:Name="FavoritesPanel" Visibility="Collapsed" Closed="OnCardClosed" FolderChosen="OpenFolder" Removed="OnFavoriteRemoved" />
-        <local:AboutCard x:Name="AboutPanel" Visibility="Collapsed" Closed="OnCardClosed" Failed="SetStatus" Restarting="OnRestarting" />
+        <local:AboutCard x:Name="AboutPanel" Visibility="Collapsed" Closed="OnCardClosed" Failed="SetStatus" />
     </Grid>
 </Window>

@@ -1651,9 +1651,6 @@ public partial class MainWindow : Window
         ThumbHost.Focus();
     }
 
-    // The restart after an update ends the process without raising Closing, which is where settings are saved.
-    private void OnRestarting() => _settings.Save();
-
     private void OnFavoriteRemoved()
     {
         _settings.Save();
