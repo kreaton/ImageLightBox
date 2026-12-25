@@ -153,6 +153,7 @@ public partial class FullScreenWindow : Window
                     // The last picture is pushed out the far side as the next one comes in.
                     var width = ActualWidth;
                     Outgoing.Source = Picture.Source;
+                    OutgoingRotation.Angle = Rotation.Angle;
                     Outgoing.Visibility = Visibility.Visible;
                     Put();
                     var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
@@ -202,6 +203,7 @@ public partial class FullScreenWindow : Window
     {
         _changing = false;
         Carrier.Visibility = Visibility.Visible;
+        Rotation.Angle = 0;
         if (ImagePath is { } path)
             PutIcon(path, _pendingCloudOnly);
         SetImage(_pendingImage, _pendingFailed);
@@ -265,6 +267,14 @@ public partial class FullScreenWindow : Window
         ShowNote($"Transition: {TransitionLabel(Transition)}");
     }
 
+    /// <summary>R turns the picture a quarter clockwise. Only on screen, until the next file: the file itself isn't touched.</summary>
+    private void Rotate()
+    {
+        // While the last file is on its way out, there is nothing to turn yet.
+        if (!_changing && Picture.Source is not null)
+            Rotation.Angle = (Rotation.Angle + 90) % 360;
+    }
+
     /// <summary>A short note at the top, which goes away by itself.</summary>
     internal void ShowNote(string text)
     {
@@ -320,6 +330,13 @@ public partial class FullScreenWindow : Window
         {
             if (!e.IsRepeat)
                 NextTransition();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.R && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            if (!e.IsRepeat)
+                Rotate();
             e.Handled = true;
             return;
         }

@@ -70,6 +70,8 @@ Each thumbnail shows the file's date, yyyy-mm-dd hh:mm, above its name.
 
 In full screen, the arrow keys step through files, and the letter keys, Delete, F2 and the Ctrl shortcuts work the same. The caption shows the file name and date.
 
+**R** turns the picture a quarter clockwise, for one that is on its side. It only changes what you see: the file is not touched, and the picture is back as it was when you return to it.
+
 Full screen changes files with a transition, chosen in the **Full screen** menu at the bottom, or with **V** in full screen:
 
 - **Cut**: straight to the next file.
